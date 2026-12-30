@@ -29,6 +29,33 @@
 - **External MCP Prefix**：`dbx_jenkins__*`
 - **Publisher**：`sav7ng`
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/images/preview-light.png" alt="集群概览 · 浅色主题" width="100%" />
+      <br /><sub><b>集群概览 · 浅色主题</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/images/preview-dark.png" alt="集群概览 · 深色主题" width="100%" />
+      <br /><sub><b>集群概览 · 深色主题</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="./docs/images/preview-stage-view.png" alt="流水线 Stage View · 抽屉详情" width="100%" />
+      <br /><sub><b>流水线 Stage View · 抽屉详情</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="./docs/images/preview-jobs-dark.png" alt="任务与流水线 · 视图 Tab 与行内 Stage View" width="100%" />
+      <br /><sub><b>任务与流水线 · 视图 Tab 与行内 Stage View</b></sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>点击任意预览图可查看高清原图。</sub></p>
+
 ## 快速开始
 
 ### 1. 安装插件
