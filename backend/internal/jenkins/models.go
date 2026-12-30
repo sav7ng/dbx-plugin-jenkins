@@ -156,6 +156,47 @@ type PipelineRunStages struct {
 	Stages          []PipelineStage `json:"stages"`
 }
 
+// StageViewCommit is a compact commit entry shown inside a Stage View row badge.
+type StageViewCommit struct {
+	CommitID  string `json:"commitId"`
+	Author    string `json:"author"`
+	Msg       string `json:"msg"`
+	Timestamp int64  `json:"timestamp,omitempty"`
+}
+
+// StageViewRun represents one build row in a Pipeline Stage View matrix.
+type StageViewRun struct {
+	Number                  int               `json:"number"`
+	Name                    string            `json:"name"`
+	Status                  string            `json:"status"`
+	StartTimeMillis         int64             `json:"startTimeMillis"`
+	DurationMillis          int64             `json:"durationMillis"`
+	EstimatedDurationMillis int64             `json:"estimatedDurationMillis,omitempty"`
+	CommitCount             int               `json:"commitCount"`
+	Commits                 []StageViewCommit `json:"commits,omitempty"`
+	Stages                  []PipelineStage   `json:"stages"`
+}
+
+// JobStageView aggregates multi-build Stage View matrix data from /wfapi/runs.
+type JobStageView struct {
+	Supported            bool             `json:"supported"`
+	FullName             string           `json:"fullName"`
+	StageNames           []string         `json:"stageNames"`
+	AverageStageTimes    map[string]int64 `json:"averageStageTimes"`
+	AverageFullRunTimeMs int64            `json:"averageFullRunTimeMs"`
+	Runs                 []StageViewRun   `json:"runs"`
+}
+
+// StageLogResult wraps /execution/node/{id}/wfapi/log with graceful fallback.
+type StageLogResult struct {
+	Supported  bool   `json:"supported"`
+	NodeID     string `json:"nodeId,omitempty"`
+	NodeStatus string `json:"nodeStatus,omitempty"`
+	Text       string `json:"text"`
+	HasMore    bool   `json:"hasMore"`
+	Length     int64  `json:"length"`
+}
+
 // QueueItem represents an entry in /queue/api/json.
 type QueueItem struct {
 	ID           int64  `json:"id"`
@@ -173,13 +214,15 @@ type QueueItem struct {
 
 // ExecutorSlot represents one busy or idle executor on a node.
 type ExecutorSlot struct {
-	Number         int    `json:"number"`
-	Idle           bool   `json:"idle"`
-	Progress       int    `json:"progress"`
-	BuildURL       string `json:"buildUrl,omitempty"`
-	BuildFullName  string `json:"buildFullName,omitempty"`
-	BuildNumber    int    `json:"buildNumber,omitempty"`
-	BuildDisplay   string `json:"buildDisplay,omitempty"`
+	Number        int    `json:"number"`
+	Idle          bool   `json:"idle"`
+	Progress      int    `json:"progress"`
+	OneOff        bool   `json:"oneOff,omitempty"`
+	IsPart        bool   `json:"isPart,omitempty"`
+	BuildURL      string `json:"buildUrl,omitempty"`
+	BuildFullName string `json:"buildFullName,omitempty"`
+	BuildNumber   int    `json:"buildNumber,omitempty"`
+	BuildDisplay  string `json:"buildDisplay,omitempty"`
 }
 
 // NodeInfo represents one Jenkins build agent (including built-in controller node).
@@ -199,6 +242,7 @@ type NodeInfo struct {
 	DiskSpaceGB        float64        `json:"diskSpaceGb,omitempty"`
 	FreeMemoryMB       int64          `json:"freeMemoryMb,omitempty"`
 	Executors          []ExecutorSlot `json:"executors"`
+	OneOffExecutors    []ExecutorSlot `json:"oneOffExecutors,omitempty"`
 }
 
 // ProgressiveLogChunk represents one incremental slice from progressiveText.

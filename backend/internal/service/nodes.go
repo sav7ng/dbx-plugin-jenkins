@@ -5,12 +5,25 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/sav7ng/dbx-plugin-jenkins/backend/internal/jenkins"
 )
 
-const computerTree = "computer[displayName,description,offline,temporarilyOffline,offlineCauseReason,idle,numExecutors,assignedLabels[name],executors[number,idle,progress,currentExecutable[number,fullDisplayName,url]],monitorData[*]]"
+const computerTree = "computer[displayName,description,offline,temporarilyOffline,offlineCauseReason,idle,numExecutors,assignedLabels[name],executors[number,idle,progress,currentExecutable[_class,number,fullDisplayName,url]],oneOffExecutors[number,idle,progress,currentExecutable[_class,number,fullDisplayName,url]],monitorData[*]]"
+
+type rawExecutor struct {
+	Number            int  `json:"number"`
+	Idle              bool `json:"idle"`
+	Progress          int  `json:"progress"`
+	CurrentExecutable *struct {
+		Class           string `json:"_class"`
+		Number          int    `json:"number"`
+		FullDisplayName string `json:"fullDisplayName"`
+		URL             string `json:"url"`
+	} `json:"currentExecutable"`
+}
 
 type rawComputer struct {
 	DisplayName        string `json:"displayName"`
@@ -23,17 +36,9 @@ type rawComputer struct {
 	AssignedLabels     []struct {
 		Name string `json:"name"`
 	} `json:"assignedLabels"`
-	Executors []struct {
-		Number            int  `json:"number"`
-		Idle              bool `json:"idle"`
-		Progress          int  `json:"progress"`
-		CurrentExecutable *struct {
-			Number          int    `json:"number"`
-			FullDisplayName string `json:"fullDisplayName"`
-			URL             string `json:"url"`
-		} `json:"currentExecutable"`
-	} `json:"executors"`
-	MonitorData map[string]any `json:"monitorData"`
+	Executors       []rawExecutor  `json:"executors"`
+	OneOffExecutors []rawExecutor  `json:"oneOffExecutors"`
+	MonitorData     map[string]any `json:"monitorData"`
 }
 
 // NodeHealthResult reports executor availability against release gate thresholds.
@@ -69,21 +74,18 @@ func (s *Service) ListNodes(ctx context.Context) ([]jenkins.NodeInfo, *jenkins.A
 		execs := make([]jenkins.ExecutorSlot, 0, len(rc.Executors))
 		busy := 0
 		for _, ex := range rc.Executors {
-			slot := jenkins.ExecutorSlot{
-				Number:   ex.Number,
-				Idle:     ex.Idle,
-				Progress: ex.Progress,
-			}
-			if !ex.Idle {
+			slot := normalizeExecutorSlot(ex, false)
+			if !slot.Idle {
 				busy++
 			}
-			if ex.CurrentExecutable != nil {
-				slot.BuildNumber = ex.CurrentExecutable.Number
-				slot.BuildDisplay = ex.CurrentExecutable.FullDisplayName
-				slot.BuildURL = ex.CurrentExecutable.URL
-				slot.BuildFullName = parseJobFullNameFromBuildURL(ex.CurrentExecutable.URL)
-			}
 			execs = append(execs, slot)
+		}
+		oneOffs := make([]jenkins.ExecutorSlot, 0, len(rc.OneOffExecutors))
+		for _, ex := range rc.OneOffExecutors {
+			slot := normalizeExecutorSlot(ex, true)
+			if !slot.Idle && (slot.BuildFullName != "" || slot.BuildDisplay != "") {
+				oneOffs = append(oneOffs, slot)
+			}
 		}
 		free := rc.NumExecutors - busy
 		if free < 0 {
@@ -115,6 +117,7 @@ func (s *Service) ListNodes(ctx context.Context) ([]jenkins.NodeInfo, *jenkins.A
 			DiskSpaceGB:        diskGB,
 			FreeMemoryMB:       freeMemMB,
 			Executors:          execs,
+			OneOffExecutors:    oneOffs,
 		})
 	}
 	return out, nil
@@ -234,16 +237,38 @@ func encodeComputerName(name string) string {
 	}
 }
 
-func parseJobFullNameFromBuildURL(rawURL string) string {
+func normalizeExecutorSlot(ex rawExecutor, oneOff bool) jenkins.ExecutorSlot {
+	slot := jenkins.ExecutorSlot{
+		Number:   ex.Number,
+		Idle:     ex.Idle,
+		Progress: ex.Progress,
+		OneOff:   oneOff,
+	}
+	if ex.CurrentExecutable != nil {
+		slot.IsPart = strings.Contains(strings.ToLower(ex.CurrentExecutable.Class), "placeholderexecutable")
+		slot.BuildNumber = ex.CurrentExecutable.Number
+		slot.BuildDisplay = ex.CurrentExecutable.FullDisplayName
+		slot.BuildURL = ex.CurrentExecutable.URL
+		fullName, parsedNum := parseJobAndNumberFromBuildURL(ex.CurrentExecutable.URL)
+		slot.BuildFullName = fullName
+		if slot.BuildNumber <= 0 && parsedNum > 0 {
+			slot.BuildNumber = parsedNum
+		}
+	}
+	return slot
+}
+
+func parseJobAndNumberFromBuildURL(rawURL string) (string, int) {
 	if rawURL == "" {
-		return ""
+		return "", 0
 	}
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
-		return ""
+		return "", 0
 	}
 	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
 	segs := make([]string, 0, 4)
+	lastJobValIdx := -1
 	for i := 0; i < len(parts)-1; i++ {
 		if parts[i] == "job" && i+1 < len(parts) {
 			if u, e := url.PathUnescape(parts[i+1]); e == nil {
@@ -251,10 +276,17 @@ func parseJobFullNameFromBuildURL(rawURL string) string {
 			} else {
 				segs = append(segs, parts[i+1])
 			}
+			lastJobValIdx = i + 1
 			i++
 		}
 	}
-	return strings.Join(segs, "/")
+	buildNum := 0
+	if lastJobValIdx >= 0 && lastJobValIdx+1 < len(parts) {
+		if n, err := strconv.Atoi(parts[lastJobValIdx+1]); err == nil && n > 0 {
+			buildNum = n
+		}
+	}
+	return strings.Join(segs, "/"), buildNum
 }
 
 func parseMonitorData(md map[string]any) (arch string, diskGB float64, freeMemMB int64) {

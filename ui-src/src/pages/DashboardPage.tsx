@@ -197,8 +197,23 @@ export const DashboardPage: React.FC = () => {
           </Row>
 
           <Row gutter={[SPACE.sm, SPACE.sm]}>
-            <Col xs={24} lg={12}>
-              <Card title={isEn ? 'Job Status Distribution' : '任务状态分布'} bordered style={{ height: '100%' }}>
+            <Col xs={24} lg={10}>
+              <Card
+                size="small"
+                title={isEn ? 'Job Status Distribution' : '任务状态分布'}
+                extra={
+                  jc && jc.total > 0 ? (
+                    <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11.5 }}>
+                      {isEn
+                        ? `Success ${Math.round((jc.success / jc.total) * 100)}%`
+                        : `成功率 ${Math.round((jc.success / jc.total) * 100)}%`}
+                    </Typography.Text>
+                  ) : null
+                }
+                styles={{ body: { padding: '14px 16px', display: 'flex', alignItems: 'center', minHeight: 146 } }}
+                bordered
+                style={{ height: '100%' }}
+              >
                 <JobStatusDonut
                   counts={jc || { total: 0, success: 0, failure: 0, unstable: 0, aborted: 0, building: 0, disabled: 0, notBuilt: 0, folders: 0 }}
                   locale={locale}
@@ -206,9 +221,28 @@ export const DashboardPage: React.FC = () => {
                 />
               </Card>
             </Col>
-            <Col xs={24} lg={12}>
-              <Card title={isEn ? 'Node Executor Utilization' : '节点执行器负载'} bordered style={{ height: '100%' }}>
-                <NodeUtilizationChart nodes={overview?.nodes || []} locale={locale} />
+            <Col xs={24} lg={14}>
+              <Card
+                size="small"
+                title={isEn ? 'Node Executor Utilization' : '节点执行器负载'}
+                extra={
+                  nc && nc.totalExecutors > 0 ? (
+                    <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11.5 }}>
+                      {isEn
+                        ? `Total ${nc.busyExecutors}/${nc.totalExecutors} (${Math.round((nc.busyExecutors / nc.totalExecutors) * 100)}%)`
+                        : `总负载 ${nc.busyExecutors}/${nc.totalExecutors} (${Math.round((nc.busyExecutors / nc.totalExecutors) * 100)}%)`}
+                    </Typography.Text>
+                  ) : null
+                }
+                styles={{ body: { padding: '12px 14px', minHeight: 146, display: 'flex', alignItems: 'center' } }}
+                bordered
+                style={{ height: '100%' }}
+              >
+                <NodeUtilizationChart
+                  nodes={overview?.nodes || []}
+                  locale={locale}
+                  onSelectNode={() => navigate('/nodes')}
+                />
               </Card>
             </Col>
           </Row>
@@ -246,7 +280,9 @@ export const DashboardPage: React.FC = () => {
                       <DesktopOutlined className="jk-node-tile-icon" />
                       <div className="jk-node-tile-title">{n.displayName}</div>
                       <div className="jk-node-tile-metrics tabular-nums">
-                        <span>{n.offline ? (isEn ? 'OFFLINE' : '离线') : (isEn ? 'ONLINE' : '在线')}</span>
+                        <span className={n.offline ? 'jk-node-status--offline' : 'jk-node-status--online'}>
+                          {n.offline ? (isEn ? 'OFFLINE' : '离线') : (isEn ? 'ONLINE' : '在线')}
+                        </span>
                         <span>{`${n.busyExecutors}/${n.numExecutors} exec`}</span>
                       </div>
                       <div className="jk-node-tile-labels">
@@ -265,17 +301,11 @@ export const DashboardPage: React.FC = () => {
                 {overview?.runningBuilds?.length ? (
                   <Flex vertical gap={8}>
                     {overview.runningBuilds.slice(0, 8).map((rb, idx) => (
-                      <Flex
+                      <button
                         key={`${rb.nodeName}-${rb.executorNum}-${idx}`}
-                        justify="space-between"
-                        align="center"
-                        gap={10}
-                        style={{
-                          padding: '8px 12px',
-                          borderRadius: 8,
-                          border: '1px solid var(--jk-border-subtle)',
-                          cursor: rb.buildFullName && rb.buildNumber ? 'pointer' : 'default',
-                        }}
+                        type="button"
+                        className="jk-list-row"
+                        disabled={!rb.buildFullName || !rb.buildNumber}
                         onClick={() => {
                           if (rb.buildFullName && rb.buildNumber) {
                             openBuildConsole(rb.buildFullName, rb.buildNumber);
@@ -290,10 +320,10 @@ export const DashboardPage: React.FC = () => {
                             {`${rb.nodeName} · #${rb.executorNum}`}
                           </Typography.Text>
                         </div>
-                        <Tag color="processing" className="tabular-nums">
+                        <Tag color="processing" className="tabular-nums" style={{ marginInlineEnd: 0 }}>
                           {rb.progress >= 0 ? `${rb.progress}%` : (isEn ? 'Running' : '运行中')}
                         </Tag>
-                      </Flex>
+                      </button>
                     ))}
                   </Flex>
                 ) : (
@@ -307,17 +337,10 @@ export const DashboardPage: React.FC = () => {
                 {overview?.recentFailed?.length ? (
                   <Flex vertical gap={8}>
                     {overview.recentFailed.slice(0, 8).map((j) => (
-                      <Flex
+                      <button
                         key={j.fullName}
-                        justify="space-between"
-                        align="center"
-                        gap={10}
-                        style={{
-                          padding: '8px 12px',
-                          borderRadius: 8,
-                          border: '1px solid var(--jk-border-subtle)',
-                          cursor: 'pointer',
-                        }}
+                        type="button"
+                        className="jk-list-row"
                         onClick={() => {
                           if (j.lastBuild?.number) {
                             openBuildConsole(j.fullName, j.lastBuild.number);
@@ -336,7 +359,7 @@ export const DashboardPage: React.FC = () => {
                           </Typography.Text>
                         </div>
                         <BuildStatusTag status={j.status} locale={locale} />
-                      </Flex>
+                      </button>
                     ))}
                   </Flex>
                 ) : (

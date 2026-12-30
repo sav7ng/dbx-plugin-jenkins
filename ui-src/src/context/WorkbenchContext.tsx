@@ -3,6 +3,15 @@ import { hasExplicitHostTheme, invokeRPC, readHostAppearance, storageGet, storag
 import { getMessages, normalizeLocale } from '../i18n/messages';
 import type { LocaleKey, Messages } from '../i18n/messages';
 import type { ConnectionStatus, ViewSummary } from '../types/jenkins';
+import {
+  isItemPinned,
+  normalizePinnedItems,
+  PINNED_STORAGE_KEY,
+  removePinnedItem,
+  togglePinnedItem,
+  type PinnedItem,
+  type PinnedItemKind,
+} from '../utils/pinnedItems';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
@@ -42,6 +51,16 @@ interface WorkbenchContextValue {
   consoleTarget: PendingConsoleTarget | null;
   openBuildConsole: (fullName: string, number: number) => void;
   closeBuildConsole: () => void;
+  detailTarget: string | null;
+  openJobDetail: (fullName: string) => void;
+  closeJobDetail: () => void;
+  triggerTarget: string | null;
+  openTriggerBuild: (fullName: string) => void;
+  closeTriggerBuild: () => void;
+  pinnedItems: PinnedItem[];
+  isPinned: (kind: PinnedItemKind, key: string) => boolean;
+  togglePin: (item: { kind: PinnedItemKind; key: string; label: string }) => boolean;
+  unpinItem: (kind: PinnedItemKind, key: string) => void;
   remember: (key: string, value: unknown) => Promise<void>;
   recall: <T = unknown>(key: string) => Promise<T | null>;
 }
@@ -63,6 +82,9 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [views, setViews] = useState<ViewSummary[]>([]);
   const [pendingJobFilter, setPendingJobFilter] = useState<PendingJobFilter | null>(null);
   const [consoleTarget, setConsoleTarget] = useState<PendingConsoleTarget | null>(null);
+  const [detailTarget, setDetailTarget] = useState<string | null>(null);
+  const [triggerTarget, setTriggerTarget] = useState<string | null>(null);
+  const [pinnedItems, setPinnedItems] = useState<PinnedItem[]>([]);
 
   const applyHostTheme = useCallback((explicit?: string | { appearance?: string; tokens?: Record<string, string> }) => {
     const resolved = readHostAppearance(explicit);
@@ -207,6 +229,20 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const closeBuildConsole = useCallback(() => setConsoleTarget(null), []);
 
+  const openJobDetail = useCallback((fullName: string) => {
+    if (!fullName) return;
+    setDetailTarget(fullName);
+  }, []);
+
+  const closeJobDetail = useCallback(() => setDetailTarget(null), []);
+
+  const openTriggerBuild = useCallback((fullName: string) => {
+    if (!fullName) return;
+    setTriggerTarget(fullName);
+  }, []);
+
+  const closeTriggerBuild = useCallback(() => setTriggerTarget(null), []);
+
   const remember = useCallback(async (key: string, value: unknown) => {
     await storageSet(`${connectionId || 'global'}:${key}`, value);
   }, [connectionId]);
@@ -214,6 +250,48 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const recall = useCallback(async <T = unknown>(key: string): Promise<T | null> => {
     return storageGet<T>(`${connectionId || 'global'}:${key}`);
   }, [connectionId]);
+
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    void recall(PINNED_STORAGE_KEY).then((raw) => {
+      if (!active) return;
+      setPinnedItems(normalizePinnedItems(raw));
+    });
+    return () => {
+      active = false;
+    };
+  }, [ready, connectionId, recall]);
+
+  const isPinned = useCallback(
+    (kind: PinnedItemKind, key: string) => isItemPinned(pinnedItems, kind, key),
+    [pinnedItems],
+  );
+
+  const togglePin = useCallback(
+    (item: { kind: PinnedItemKind; key: string; label: string }) => {
+      let nowPinned = false;
+      setPinnedItems((prev) => {
+        const res = togglePinnedItem(prev, item);
+        nowPinned = res.pinned;
+        void remember(PINNED_STORAGE_KEY, res.next);
+        return res.next;
+      });
+      return nowPinned;
+    },
+    [remember],
+  );
+
+  const unpinItem = useCallback(
+    (kind: PinnedItemKind, key: string) => {
+      setPinnedItems((prev) => {
+        const next = removePinnedItem(prev, kind, key);
+        void remember(PINNED_STORAGE_KEY, next);
+        return next;
+      });
+    },
+    [remember],
+  );
 
   const t = useMemo(() => getMessages(locale), [locale]);
 
@@ -241,6 +319,16 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       consoleTarget,
       openBuildConsole,
       closeBuildConsole,
+      detailTarget,
+      openJobDetail,
+      closeJobDetail,
+      triggerTarget,
+      openTriggerBuild,
+      closeTriggerBuild,
+      pinnedItems,
+      isPinned,
+      togglePin,
+      unpinItem,
       remember,
       recall,
     }),
@@ -266,6 +354,16 @@ export const WorkbenchProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       consoleTarget,
       openBuildConsole,
       closeBuildConsole,
+      detailTarget,
+      openJobDetail,
+      closeJobDetail,
+      triggerTarget,
+      openTriggerBuild,
+      closeTriggerBuild,
+      pinnedItems,
+      isPinned,
+      togglePin,
+      unpinItem,
       remember,
       recall,
     ],

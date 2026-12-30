@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"sync"
 
 	"github.com/sav7ng/dbx-plugin-jenkins/backend/internal/jenkins"
@@ -154,6 +155,29 @@ func (s *Service) Overview(ctx context.Context) (*DashboardOverview, *jenkins.AP
 		}
 		nc := NodeStatusCounts{TotalNodes: len(nodes)}
 		running := make([]RunningBuildRef, 0, 12)
+		seenRunning := map[string]bool{}
+		appendRunning := func(nodeName string, ex jenkins.ExecutorSlot) {
+			if ex.Idle || (ex.BuildFullName == "" && ex.BuildDisplay == "") {
+				return
+			}
+			key := fmt.Sprintf("%s|%s|%d|%d", nodeName, ex.BuildFullName, ex.BuildNumber, ex.Number)
+			if ex.BuildFullName != "" && ex.BuildNumber > 0 {
+				key = fmt.Sprintf("%s|%s#%d", nodeName, ex.BuildFullName, ex.BuildNumber)
+			}
+			if seenRunning[key] {
+				return
+			}
+			seenRunning[key] = true
+			running = append(running, RunningBuildRef{
+				NodeName:      nodeName,
+				ExecutorNum:   ex.Number,
+				BuildFullName: ex.BuildFullName,
+				BuildNumber:   ex.BuildNumber,
+				BuildDisplay:  ex.BuildDisplay,
+				BuildURL:      ex.BuildURL,
+				Progress:      ex.Progress,
+			})
+		}
 		for _, n := range nodes {
 			if n.Offline {
 				nc.OfflineNodes++
@@ -166,18 +190,11 @@ func (s *Service) Overview(ctx context.Context) (*DashboardOverview, *jenkins.AP
 			nc.TotalExecutors += n.NumExecutors
 			nc.BusyExecutors += n.BusyExecutors
 			nc.FreeExecutors += n.FreeExecutors
+			for _, ex := range n.OneOffExecutors {
+				appendRunning(n.DisplayName, ex)
+			}
 			for _, ex := range n.Executors {
-				if !ex.Idle && (ex.BuildFullName != "" || ex.BuildDisplay != "") {
-					running = append(running, RunningBuildRef{
-						NodeName:      n.DisplayName,
-						ExecutorNum:   ex.Number,
-						BuildFullName: ex.BuildFullName,
-						BuildNumber:   ex.BuildNumber,
-						BuildDisplay:  ex.BuildDisplay,
-						BuildURL:      ex.BuildURL,
-						Progress:      ex.Progress,
-					})
-				}
+				appendRunning(n.DisplayName, ex)
 			}
 		}
 		mu.Lock()

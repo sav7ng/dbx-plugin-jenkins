@@ -5,6 +5,8 @@ import {
   CheckCircleOutlined,
   CodeOutlined,
   PlayCircleOutlined,
+  PushpinFilled,
+  PushpinOutlined,
   ReloadOutlined,
   StopOutlined,
 } from '@ant-design/icons';
@@ -13,6 +15,7 @@ import { useWorkbench } from '../context/WorkbenchContext';
 import type { BuildSummary, JobDetail, ParameterDef } from '../types/jenkins';
 import { formatDuration, formatTimestamp } from '../utils/format';
 import { SafeHtml } from './SafeHtml';
+import { StageViewMatrix } from './StageViewMatrix';
 import { BuildStatusTag } from './StatusTag';
 import { TableActionButton, TableActionGroup } from './TableActionButton';
 
@@ -31,11 +34,13 @@ export const JobDetailDrawer: React.FC<JobDetailDrawerProps> = ({
   onTrigger,
   onUpdated,
 }) => {
-  const { connectionId, locale, openBuildConsole } = useWorkbench();
+  const { connectionId, locale, openBuildConsole, isPinned, togglePin } = useWorkbench();
   const isEn = locale === 'en';
+  const jobPinned = fullName ? isPinned('job', fullName) : false;
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<JobDetail | null>(null);
   const [error, setError] = useState('');
+  const [stageRefreshKey, setStageRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     if (!fullName || !connectionId) return;
@@ -44,6 +49,7 @@ export const JobDetailDrawer: React.FC<JobDetailDrawerProps> = ({
     try {
       const res = await invokeRPC<JobDetail>('jenkins/jobs/get', { connectionId, fullName });
       setDetail(res);
+      setStageRefreshKey((k) => k + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -132,7 +138,7 @@ export const JobDetailDrawer: React.FC<JobDetailDrawerProps> = ({
     <Drawer
       open={open}
       onClose={onClose}
-      width={760}
+      width="min(1080px, 94vw)"
       destroyOnClose
       title={
         <Space size={8} wrap>
@@ -143,6 +149,21 @@ export const JobDetailDrawer: React.FC<JobDetailDrawerProps> = ({
       extra={
         <Space size={8}>
           <Button icon={<ReloadOutlined spin={loading} />} onClick={() => void load()} />
+          {detail && (
+            <Button
+              icon={jobPinned ? <PushpinFilled style={{ color: '#d97706' }} /> : <PushpinOutlined />}
+              onClick={() => {
+                const nowPinned = togglePin({ kind: 'job', key: detail.fullName, label: detail.name || detail.fullName });
+                message.success(
+                  nowPinned
+                    ? (isEn ? 'Pinned job to sidebar' : '已将任务置顶到侧栏')
+                    : (isEn ? 'Unpinned job' : '已取消置顶'),
+                );
+              }}
+            >
+              {jobPinned ? (isEn ? 'Pinned' : '已置顶') : (isEn ? 'Pin' : '置顶')}
+            </Button>
+          )}
           {detail && (
             <Popconfirm
               title={
@@ -188,6 +209,10 @@ export const JobDetailDrawer: React.FC<JobDetailDrawerProps> = ({
                   : (isEn ? 'Not buildable' : '不可构建')}
             </Descriptions.Item>
           </Descriptions>
+
+          {detail.kind !== 'folder' && detail.kind !== 'multibranch' && (
+            <StageViewMatrix fullName={detail.fullName} limit={10} refreshKey={stageRefreshKey} />
+          )}
 
           {detail.description && (
             <div>

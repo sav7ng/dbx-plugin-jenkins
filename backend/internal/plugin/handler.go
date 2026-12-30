@@ -110,6 +110,8 @@ func (h *Handler) Dispatch(method string, params map[string]any, notify func(str
 		return svc.ListJobs(ctx, f)
 	case "jenkins/jobs/get":
 		return svc.GetJob(ctx, strVal(params["fullName"], ""))
+	case "jenkins/jobs/stageView":
+		return svc.GetJobStageView(ctx, strVal(params["fullName"], ""), intVal(params["limit"]))
 	case "jenkins/jobs/parameters":
 		items, e := svc.GetJobParameters(ctx, strVal(params["fullName"], ""))
 		if e != nil {
@@ -134,6 +136,8 @@ func (h *Handler) Dispatch(method string, params map[string]any, notify func(str
 		return svc.GetBuild(ctx, strVal(params["fullName"], ""), intVal(params["number"]))
 	case "jenkins/builds/stages":
 		return svc.GetBuildStages(ctx, strVal(params["fullName"], ""), intVal(params["number"]))
+	case "jenkins/builds/stageLog":
+		return svc.GetStageLog(ctx, strVal(params["fullName"], ""), intVal(params["number"]), strVal(params["stageId"], ""))
 	case "jenkins/builds/log":
 		return svc.GetBuildLog(ctx, strVal(params["fullName"], ""), intVal(params["number"]), int64Val(params["start"]), intVal(params["maxBytes"]))
 	case "jenkins/builds/artifacts":

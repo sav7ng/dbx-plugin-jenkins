@@ -60,10 +60,12 @@
 
 **控制面板（Workbench）**：基于 React 18 + Ant Design 5 构建，运行在 DBX 沙箱工作台中
 
-- [x] **集群概览（`/`）**：4 项 KPI 卡片、零外部依赖 SVG 任务状态分布环形图与节点执行器负载图、Kuboard 风格紧凑多列节点网格（支持在线/离线内联筛选）、内存 + `host.storage` SWR 缓存与右上角弱化缓存时间
-- [x] **任务与流水线（`/jobs`）**：支持视图切换、Folder / Multibranch 面包屑导航、有界递归搜索（深度上限 3）、状态/类型筛选；动态参数化构建弹窗（自动适配 String / Choice / Boolean / Text / Password）与任务详情抽屉（`SafeHtml` 描述清洗 + 最近 20 次构建）
-- [x] **队列与构建（`/builds`）**：运行中构建与构建队列双 Tab 实时轮询（5s）、取消排队确认弹窗、停止构建确认弹窗；内置 `BuildConsoleDrawer` 抽屉集成 Pipeline Stage 进度条、参数/SCM 变更/产物列表与深色终端 `progressiveText` 增量追尾（关键字过滤、复制、下载 `.log`）
-- [x] **节点与执行器（`/nodes`）**：在线/离线/临时下线状态、执行器占用、标签与磁盘/内存监控指标，支持带原因输入的临时下线/恢复上线操作
+- [x] **集群概览（`/`）**：4 项 KPI 卡片、紧凑型零外部依赖 SVG 任务状态分布环形图与双列节点执行器负载图、Kuboard 风格紧凑多列节点网格（支持在线/离线内联筛选）、内存 + `host.storage` SWR 缓存与右上角弱化缓存时间
+- [x] **任务与流水线（`/jobs`）**：高对比同心圆角分段胶囊 **视图 Tabs**（支持图钉置顶视图与当前激活视图实时计数）、Folder / Multibranch 面包屑导航、防抖关键字与有界递归搜索（深度上限 3）、Jenkins 同款 **Stage View 矩阵**（行内展开 + 详情抽屉，支持动态斜条纹进度条、提交徽章与点击阶段查日志）；动态参数化构建弹窗（自动适配 String / Choice / Boolean / Text / Password）
+- [x] **侧边栏置顶与执行监控**：原生无边框侧栏内置 **已置顶（PINNED）**（一键切换常用视图、直开任务 Stage View、悬停一键触发构建）与 **构建执行状态（Build Executor Status）**（实时 5s 轮询 `oneOffExecutors` 与 `(part)` 子执行，支持直开控制台与 Popconfirm 中止）
+- [x] **队列与构建（`/builds`）**：轻量并发轮询运行中构建与构建队列（5s）、标注 `主控/Pipeline` 与 `(part)`、取消排队/停止构建确认弹窗；内置 `BuildConsoleDrawer` 抽屉集成 Stage 色块与斜条纹进度条、参数/SCM 变更/产物列表与深色终端 `progressiveText` 增量追尾（关键字过滤、复制、下载 `.log`）
+- [x] **节点与执行器（`/nodes`）**：支持节点/标签搜索与在线/离线筛选，展开行展示 `oneOffExecutors` + `executors` 可点击构建链接，支持带原因输入的临时下线/恢复上线操作
+- [x] **连接与 MCP（`/mcp`）**：连接/CSRF Crumb/维护态诊断，24 个 MCP 工具支持 `toolset` + 关键字检索与一键复制工具名
 - [x] **安全与主题适配**：高影响操作配备 Ant Design `Modal`/`Popconfirm` 确认（无顶栏只读锁开关，UI 不提供删除 Job 入口）；内置主题亮度极性校验（仅在 `auto` 模式下透传宿主 token）；实时响应 DBX 浅色/深色主题与 `zh-CN`/`en` 双语切换
 
 **MCP 能力（6 Toolsets · 24 Tools）**：严格按最小权限分级，凭据永不经过模型

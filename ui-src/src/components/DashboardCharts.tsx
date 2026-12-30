@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Empty, Flex, Progress, Typography } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { Empty, Flex, Typography } from 'antd';
 import type { LocaleKey } from '../i18n/messages';
 import type { JobStatusCounts, NodeInfo } from '../types/jenkins';
 
@@ -28,17 +28,24 @@ export const JobStatusDonut: React.FC<DonutProps> = ({ counts, locale, onSelectS
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'No jobs found' : '暂无任务数据'} />;
   }
 
-  const r = 56;
+  const r = 44;
   const c = 2 * Math.PI * r;
   let offset = 0;
 
   const active = segments.find((s) => s.key === hoverKey);
 
   return (
-    <Flex align="center" justify="space-around" wrap gap={16} style={{ padding: '8px 0' }}>
-      <svg viewBox="0 0 148 148" width="148" height="148" role="img" aria-label={isEn ? 'Job Status' : '任务状态分布'}>
-        <circle cx="74" cy="74" r={r} fill="none" stroke="var(--jk-border-subtle)" strokeWidth="18" />
-        <g transform="rotate(-90 74 74)">
+    <Flex align="center" justify="space-between" gap={16} style={{ width: '100%' }}>
+      <svg
+        viewBox="0 0 118 118"
+        width="118"
+        height="118"
+        style={{ flexShrink: 0 }}
+        role="img"
+        aria-label={isEn ? 'Job Status' : '任务状态分布'}
+      >
+        <circle cx="59" cy="59" r={r} fill="none" stroke="var(--jk-border-subtle)" strokeWidth="14" />
+        <g transform="rotate(-90 59 59)">
           {segments.map((seg) => {
             const len = (seg.value / total) * c;
             const dashOffset = -offset;
@@ -47,12 +54,12 @@ export const JobStatusDonut: React.FC<DonutProps> = ({ counts, locale, onSelectS
             return (
               <circle
                 key={seg.key}
-                cx="74"
-                cy="74"
+                cx="59"
+                cy="59"
                 r={r}
                 fill="none"
                 stroke={seg.color}
-                strokeWidth={hoverKey === seg.key ? 21 : 18}
+                strokeWidth={hoverKey === seg.key ? 16.5 : 14}
                 strokeDasharray={`${Math.max(1, len - 1)} ${c}`}
                 strokeDashoffset={dashOffset}
                 opacity={dimmed ? 0.35 : 1}
@@ -64,15 +71,15 @@ export const JobStatusDonut: React.FC<DonutProps> = ({ counts, locale, onSelectS
             );
           })}
         </g>
-        <text x="74" y="69" textAnchor="middle" fontSize="24" fontWeight="600" fill="var(--jk-text-primary)">
+        <text x="59" y="56" textAnchor="middle" fontSize="20" fontWeight="600" fill="var(--jk-text-primary)">
           {active ? active.value : total}
         </text>
-        <text x="74" y="88" textAnchor="middle" fontSize="11" fill="var(--jk-text-tertiary)">
+        <text x="59" y="72" textAnchor="middle" fontSize="10.5" fill="var(--jk-text-tertiary)">
           {active ? active.label : (isEn ? 'Total Jobs' : '任务总数')}
         </text>
       </svg>
 
-      <Flex vertical gap={6} style={{ minWidth: 150, flex: '0 1 200px' }}>
+      <Flex vertical gap={4} style={{ flex: 1, minWidth: 0 }}>
         {segments.map((seg) => (
           <Flex
             key={seg.key}
@@ -81,19 +88,20 @@ export const JobStatusDonut: React.FC<DonutProps> = ({ counts, locale, onSelectS
             gap={10}
             style={{
               cursor: onSelectStatus ? 'pointer' : 'default',
-              padding: '2px 6px',
+              padding: '3px 8px',
               borderRadius: 6,
               background: hoverKey === seg.key ? 'var(--jk-bg-muted)' : 'transparent',
+              transition: 'background-color 140ms ease',
             }}
             onMouseEnter={() => setHoverKey(seg.key)}
             onMouseLeave={() => setHoverKey(null)}
             onClick={() => onSelectStatus?.(seg.key)}
           >
-            <Flex align="center" gap={6}>
-              <span style={{ width: 8, height: 8, borderRadius: 2, background: seg.color, display: 'inline-block' }} />
-              <Typography.Text style={{ fontSize: 12 }}>{seg.label}</Typography.Text>
+            <Flex align="center" gap={6} style={{ minWidth: 0 }}>
+              <span style={{ width: 7, height: 7, borderRadius: 2, background: seg.color, display: 'inline-block', flexShrink: 0 }} />
+              <Typography.Text style={{ fontSize: 12 }} ellipsis>{seg.label}</Typography.Text>
             </Flex>
-            <Typography.Text className="tabular-nums" type="secondary" style={{ fontSize: 12 }}>
+            <Typography.Text className="tabular-nums" type="secondary" style={{ fontSize: 12, flexShrink: 0 }}>
               {`${seg.value} (${Math.round((seg.value / total) * 100)}%)`}
             </Typography.Text>
           </Flex>
@@ -106,41 +114,64 @@ export const JobStatusDonut: React.FC<DonutProps> = ({ counts, locale, onSelectS
 interface NodeUtilProps {
   nodes: NodeInfo[];
   locale: LocaleKey;
+  onSelectNode?: (node: NodeInfo) => void;
 }
 
-export const NodeUtilizationChart: React.FC<NodeUtilProps> = ({ nodes, locale }) => {
+export const NodeUtilizationChart: React.FC<NodeUtilProps> = ({ nodes, locale, onSelectNode }) => {
   const isEn = locale === 'en';
-  if (!nodes.length) {
+
+  const sorted = useMemo(() => {
+    return [...nodes]
+      .sort((a, b) => {
+        if (a.offline !== b.offline) return a.offline ? 1 : -1;
+        const pctA = a.numExecutors > 0 ? a.busyExecutors / a.numExecutors : 0;
+        const pctB = b.numExecutors > 0 ? b.busyExecutors / b.numExecutors : 0;
+        if (pctB !== pctA) return pctB - pctA;
+        return a.displayName.localeCompare(b.displayName);
+      })
+      .slice(0, 8);
+  }, [nodes]);
+
+  if (!sorted.length) {
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'No nodes' : '暂无节点数据'} />;
   }
-  const top = nodes.slice(0, 6);
+
   return (
-    <Flex vertical gap={10} style={{ padding: '4px 0' }}>
-      {top.map((n) => {
+    <div className="jk-util-grid">
+      {sorted.map((n) => {
         const pct = n.numExecutors > 0 ? Math.round((n.busyExecutors / n.numExecutors) * 100) : 0;
-        const strokeColor = n.offline ? '#94a3b8' : pct >= 85 ? '#ef4444' : pct >= 60 ? '#f59e0b' : '#2563eb';
+        const fillColor = n.offline
+          ? '#71717a'
+          : pct >= 85
+            ? '#ef4444'
+            : pct >= 60
+              ? '#f59e0b'
+              : pct > 0
+                ? '#3b82f6'
+                : 'transparent';
         return (
-          <Flex key={n.displayName} vertical gap={3}>
-            <Flex justify="space-between" align="center">
-              <Typography.Text ellipsis style={{ fontSize: 12, maxWidth: '62%' }}>
-                {n.displayName}
-              </Typography.Text>
-              <Typography.Text className="tabular-nums" type="secondary" style={{ fontSize: 12 }}>
-                {n.offline
-                  ? (isEn ? 'Offline' : '离线')
-                  : `${n.busyExecutors}/${n.numExecutors} (${pct}%)`}
-              </Typography.Text>
-            </Flex>
-            <Progress
-              percent={n.offline ? 0 : pct}
-              size="small"
-              showInfo={false}
-              strokeColor={strokeColor}
-              trailColor="var(--jk-bg-muted)"
-            />
-          </Flex>
+          <button
+            key={n.displayName}
+            type="button"
+            className="jk-util-item"
+            onClick={() => onSelectNode?.(n)}
+            title={n.offline ? (n.offlineCauseReason || (isEn ? 'Offline' : '离线')) : `${n.displayName}: ${n.busyExecutors}/${n.numExecutors}`}
+          >
+            <div className="jk-util-row">
+              <span className="jk-util-name">{n.displayName}</span>
+              <span className={`jk-util-val tabular-nums ${n.offline ? 'jk-util-val--offline' : ''}`}>
+                {n.offline ? (isEn ? 'Offline' : '离线') : `${n.busyExecutors}/${n.numExecutors} (${pct}%)`}
+              </span>
+            </div>
+            <div className="jk-util-track">
+              <div
+                className="jk-util-fill"
+                style={{ width: n.offline ? '0%' : `${pct}%`, background: fillColor }}
+              />
+            </div>
+          </button>
         );
       })}
-    </Flex>
+    </div>
   );
 };

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Button, Card, Descriptions, Flex, Space, Table, Tag, Typography, message } from 'antd';
+import React, { useMemo, useState } from 'react';
+import { Button, Card, Descriptions, Flex, Input, Select, Space, Table, Tag, Typography, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SafetyCertificateOutlined, SearchOutlined } from '@ant-design/icons';
+import { CopyableId } from '../components/CopyableId';
 import { PageHeader } from '../components/PageHeader';
 import { useWorkbench } from '../context/WorkbenchContext';
 import { SPACE } from '../theme/theme';
@@ -45,6 +46,21 @@ export const ConnectionMcpPage: React.FC = () => {
   const { locale, status, reconnect } = useWorkbench();
   const isEn = locale === 'en';
   const [testing, setTesting] = useState(false);
+  const [toolSearch, setToolSearch] = useState('');
+  const [toolsetFilter, setToolsetFilter] = useState('all');
+
+  const filteredTools = useMemo(() => {
+    const q = toolSearch.trim().toLowerCase();
+    return MCP_TOOLS.filter((row) => {
+      if (toolsetFilter !== 'all' && row.toolset !== toolsetFilter) return false;
+      if (!q) return true;
+      return (
+        row.name.toLowerCase().includes(q) ||
+        row.descZh.toLowerCase().includes(q) ||
+        row.descEn.toLowerCase().includes(q)
+      );
+    });
+  }, [toolSearch, toolsetFilter]);
 
   const handleReconnect = async () => {
     setTesting(true);
@@ -68,8 +84,8 @@ export const ConnectionMcpPage: React.FC = () => {
     {
       title: isEn ? 'External Tool Name' : '外部 MCP 工具名',
       dataIndex: 'name',
-      width: 280,
-      render: (v) => <span className="mono-text">{`dbx_jenkins__${v}`}</span>,
+      width: 310,
+      render: (v) => <CopyableId id={`dbx_jenkins__${v}`} />,
     },
     {
       title: isEn ? 'Access' : '权限',
@@ -138,13 +154,41 @@ export const ConnectionMcpPage: React.FC = () => {
 
       <Card
         title={isEn ? 'MCP Tool Directory (6 Toolsets · 24 Tools)' : 'MCP 工具矩阵（6 Toolsets · 24 Tools）'}
+        extra={
+          <Space size={8} wrap>
+            <Select
+              size="small"
+              style={{ width: 130 }}
+              value={toolsetFilter}
+              onChange={setToolsetFilter}
+              options={[
+                { label: isEn ? 'All toolsets' : '全部工具组', value: 'all' },
+                { label: 'dashboard', value: 'dashboard' },
+                { label: 'jobs', value: 'jobs' },
+                { label: 'builds', value: 'builds' },
+                { label: 'queue', value: 'queue' },
+                { label: 'nodes', value: 'nodes' },
+                { label: 'release', value: 'release' },
+              ]}
+            />
+            <Input
+              allowClear
+              size="small"
+              style={{ width: 200 }}
+              prefix={<SearchOutlined />}
+              placeholder={isEn ? 'Filter tools...' : '搜索工具名 / 描述...'}
+              value={toolSearch}
+              onChange={(e) => setToolSearch(e.target.value)}
+            />
+          </Space>
+        }
         bordered
       >
         <Table
           size="small"
           rowKey="name"
           pagination={false}
-          dataSource={MCP_TOOLS}
+          dataSource={filteredTools}
           columns={columns}
           scroll={{ x: 760 }}
         />

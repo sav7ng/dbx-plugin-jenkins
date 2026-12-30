@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Button,
+  Empty,
   Flex,
   Popconfirm,
   Progress,
@@ -21,8 +22,20 @@ import { PageHeader } from '../components/PageHeader';
 import { TableActionButton, TableActionGroup } from '../components/TableActionButton';
 import { useWorkbench } from '../context/WorkbenchContext';
 import { SPACE } from '../theme/theme';
-import type { DashboardOverview, QueueItem, RunningBuildRef } from '../types/jenkins';
+import type { NodeInfo, QueueItem } from '../types/jenkins';
 import { formatTimeAgo } from '../utils/format';
+
+interface ActiveBuildRow {
+  key: string;
+  nodeName: string;
+  executorNum: number;
+  buildFullName: string;
+  buildNumber: number;
+  buildDisplay: string;
+  progress: number;
+  oneOff?: boolean;
+  isPart?: boolean;
+}
 
 export const BuildsQueuePage: React.FC = () => {
   const { connectionId, locale, refreshTick, openBuildConsole } = useWorkbench();
@@ -30,7 +43,7 @@ export const BuildsQueuePage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [queueItems, setQueueItems] = useState<QueueItem[]>([]);
-  const [runningBuilds, setRunningBuilds] = useState<RunningBuildRef[]>([]);
+  const [runningBuilds, setRunningBuilds] = useState<ActiveBuildRow[]>([]);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -38,12 +51,44 @@ export const BuildsQueuePage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      const [qRes, ov] = await Promise.all([
+      // Poll lightweight queue + nodes endpoints instead of full dashboard overview.
+      const [qRes, nRes] = await Promise.all([
         invokeRPC<{ items: QueueItem[] }>('jenkins/queue/list', { connectionId }),
-        invokeRPC<DashboardOverview>('jenkins/dashboard/overview', { connectionId }),
+        invokeRPC<{ items: NodeInfo[] }>('jenkins/nodes/list', { connectionId }),
       ]);
       setQueueItems(qRes.items || []);
-      setRunningBuilds(ov.runningBuilds || []);
+      const rows: ActiveBuildRow[] = [];
+      for (const n of nRes.items || []) {
+        for (const ex of n.oneOffExecutors || []) {
+          if (!ex.idle && (ex.buildFullName || ex.buildDisplay)) {
+            rows.push({
+              key: `oo-${n.displayName}-${ex.number}-${ex.buildNumber || 0}`,
+              nodeName: n.displayName,
+              executorNum: ex.number,
+              buildFullName: ex.buildFullName || '',
+              buildNumber: ex.buildNumber || 0,
+              buildDisplay: ex.buildDisplay || '',
+              progress: ex.progress,
+              oneOff: true,
+            });
+          }
+        }
+        for (const ex of n.executors || []) {
+          if (!ex.idle && (ex.buildFullName || ex.buildDisplay)) {
+            rows.push({
+              key: `ex-${n.displayName}-${ex.number}-${ex.buildNumber || 0}`,
+              nodeName: n.displayName,
+              executorNum: ex.number,
+              buildFullName: ex.buildFullName || '',
+              buildNumber: ex.buildNumber || 0,
+              buildDisplay: ex.buildDisplay || '',
+              progress: ex.progress,
+              isPart: ex.isPart,
+            });
+          }
+        }
+      }
+      setRunningBuilds(rows);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -71,7 +116,7 @@ export const BuildsQueuePage: React.FC = () => {
     }
   };
 
-  const handleStopBuild = async (rb: RunningBuildRef) => {
+  const handleStopBuild = async (rb: ActiveBuildRow) => {
     if (!rb.buildFullName || !rb.buildNumber) return;
     try {
       await invokeRPC('jenkins/builds/stop', {
@@ -145,18 +190,22 @@ export const BuildsQueuePage: React.FC = () => {
     },
   ];
 
-  const runningColumns: ColumnsType<RunningBuildRef> = [
+  const runningColumns: ColumnsType<ActiveBuildRow> = [
     {
       title: isEn ? 'Build' : '构建任务',
-      width: 280,
+      width: 300,
       ellipsis: true,
       render: (_, r) => (
-        <Typography.Link
-          className="mono-text"
-          onClick={() => r.buildFullName && r.buildNumber && openBuildConsole(r.buildFullName, r.buildNumber)}
-        >
-          {r.buildDisplay || `${r.buildFullName} #${r.buildNumber}`}
-        </Typography.Link>
+        <Space size={6} style={{ minWidth: 0 }}>
+          <Typography.Link
+            className="mono-text"
+            onClick={() => r.buildFullName && r.buildNumber && openBuildConsole(r.buildFullName, r.buildNumber)}
+          >
+            {r.buildDisplay || `${r.buildFullName} #${r.buildNumber}`}
+          </Typography.Link>
+          {r.oneOff && <Tag color="blue">{isEn ? 'Pipeline' : '主控'}</Tag>}
+          {r.isPart && <Tag>(part)</Tag>}
+        </Space>
       ),
     },
     {
@@ -230,29 +279,37 @@ export const BuildsQueuePage: React.FC = () => {
         items={[
           {
             key: 'running',
-            label: `${isEn ? 'Running Builds' : '运行中构建'} (${runningBuilds.length})`,
+            label: <span className="tabular-nums">{`${isEn ? 'Running Builds' : '运行中构建'} (${runningBuilds.length})`}</span>,
             children: (
               <Table
-                rowKey={(r) => `${r.nodeName}-${r.executorNum}-${r.buildNumber}`}
+                size="middle"
+                rowKey="key"
                 loading={loading}
                 dataSource={runningBuilds}
                 columns={runningColumns}
-                scroll={{ x: 780 }}
+                scroll={{ x: 800 }}
                 pagination={false}
+                locale={{
+                  emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'No builds running' : '当前无运行中的构建'} />,
+                }}
               />
             ),
           },
           {
             key: 'queue',
-            label: `${isEn ? 'Build Queue' : '构建队列'} (${queueItems.length})`,
+            label: <span className="tabular-nums">{`${isEn ? 'Build Queue' : '构建队列'} (${queueItems.length})`}</span>,
             children: (
               <Table
+                size="middle"
                 rowKey="id"
                 loading={loading}
                 dataSource={queueItems}
                 columns={queueColumns}
                 scroll={{ x: 900 }}
                 pagination={false}
+                locale={{
+                  emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'Build queue is empty' : '当前构建队列为空'} />,
+                }}
               />
             ),
           },

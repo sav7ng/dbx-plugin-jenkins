@@ -5,6 +5,8 @@ import zhCN from 'antd/locale/zh_CN';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminLayout } from './components/AdminLayout';
 import { BuildConsoleDrawer } from './components/BuildConsoleDrawer';
+import { JobDetailDrawer } from './components/JobDetailDrawer';
+import { TriggerBuildModal } from './components/TriggerBuildModal';
 import { WorkbenchProvider, useWorkbench } from './context/WorkbenchContext';
 import { BuildsQueuePage } from './pages/BuildsQueuePage';
 import { ConnectionMcpPage } from './pages/ConnectionMcpPage';
@@ -22,6 +24,12 @@ const AppShell: React.FC = () => {
     locale,
     consoleTarget,
     closeBuildConsole,
+    detailTarget,
+    closeJobDetail,
+    triggerTarget,
+    openTriggerBuild,
+    closeTriggerBuild,
+    triggerRefresh,
   } = useWorkbench();
 
   const antdThemeConfig = buildAdminTheme(isDark, themeMode === 'auto' ? themeTokens : undefined);
@@ -50,6 +58,19 @@ const AppShell: React.FC = () => {
               fullName={consoleTarget?.fullName ?? null}
               number={consoleTarget?.number ?? null}
               onClose={closeBuildConsole}
+            />
+            <JobDetailDrawer
+              open={Boolean(detailTarget)}
+              fullName={detailTarget}
+              onClose={closeJobDetail}
+              onTrigger={(fn) => openTriggerBuild(fn)}
+              onUpdated={triggerRefresh}
+            />
+            <TriggerBuildModal
+              open={Boolean(triggerTarget)}
+              fullName={triggerTarget}
+              onClose={closeTriggerBuild}
+              onTriggered={triggerRefresh}
             />
           </MemoryRouter>
         )}

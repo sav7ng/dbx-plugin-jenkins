@@ -7,7 +7,7 @@
   "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
   "homepage": "https://github.com/sav7ng/dbx-plugin-jenkins",
   "license": "Apache-2.0",
-  "releaseNotes": "v0.1.0: Initial release featuring a zero-dependency Go Native Sidecar (API Token / Password+CSRF Crumb / Session Cookie auth, same-origin CheckRedirect, RedactAndTruncate, nested Folder/Multibranch path encoding, bounded tree= queries, progressiveText log tailing, wfapi stage fallback), React 18 + Ant Design 5 workbench (SWR Dashboard, Kuboard-style node grid, Folder breadcrumb browser, dynamic parameterized Build modal, live console drawer, SafeHtml DOMPurify+DOMParser XSS hardening, theme luminance polarity guard), and 24 MCP tools across 6 toolsets including Release Manager orchestration primitives.",
+  "releaseNotes": "v0.1.0: Initial release featuring a zero-dependency Go Native Sidecar (API Token / Password+CSRF Crumb / Session Cookie auth, same-origin CheckRedirect, RedactAndTruncate, nested Folder/Multibranch path encoding, bounded tree= queries, progressiveText log tailing, wfapi Stage View matrix & stage logs, oneOffExecutors + PlaceholderExecutable parsing), React 18 + Ant Design 5 workbench (compact SWR Dashboard, Kuboard-style node grid, concentric pill View Tabs, inline & drawer Stage View Matrix, native sidebar Build Executor Status, persistent Pin-to-Sidebar for Views & Jobs, dynamic parameterized Build modal, live console drawer, SafeHtml DOMPurify+DOMParser XSS hardening, theme luminance polarity guard), and 24 MCP tools across 6 toolsets including Release Manager orchestration primitives.",
   "localizations": {
     "zh-CN": {
       "name": "Jenkins",

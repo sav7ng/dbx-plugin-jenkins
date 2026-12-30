@@ -4,17 +4,25 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/sav7ng/dbx-plugin-jenkins/backend/internal/jenkins"
 )
 
 const (
-	defaultBuildListLimit = 20
-	maxBuildListLimit     = 100
-	buildDetailTree       = "number,displayName,result,building,timestamp,duration,estimatedDuration,url,builtOn,description,actions[_class,causes[shortDescription,userId,userName],parameters[_class,name,value]],changeSet[items[commitId,msg,timestamp,author[fullName]]],changeSets[items[commitId,msg,timestamp,author[fullName]]],artifacts[fileName,relativePath]"
+	defaultBuildListLimit  = 20
+	maxBuildListLimit      = 100
+	defaultStageViewLimit  = 10
+	maxStageViewLimit      = 20
+	maxStageLogBytes       = 256 * 1024
+	buildDetailTree        = "number,displayName,result,building,timestamp,duration,estimatedDuration,url,builtOn,description,actions[_class,causes[shortDescription,userId,userName],parameters[_class,name,value]],changeSet[items[commitId,msg,timestamp,author[fullName]]],changeSets[items[commitId,msg,timestamp,author[fullName]]],artifacts[fileName,relativePath]"
 )
+
+var validStageIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 type rawChangeSetItem struct {
 	CommitID  string `json:"commitId"`
@@ -285,5 +293,229 @@ func (s *Service) DeleteBuild(ctx context.Context, fullName string, number int) 
 		"fullName": strings.Trim(strings.TrimSpace(fullName), "/"),
 		"number":   number,
 		"deleted":  true,
+	}, nil
+}
+
+type rawWfapiRun struct {
+	ID              string                  `json:"id"`
+	Name            string                  `json:"name"`
+	Status          string                  `json:"status"`
+	StartTimeMillis int64                   `json:"startTimeMillis"`
+	DurationMillis  int64                   `json:"durationMillis"`
+	Stages          []jenkins.PipelineStage `json:"stages"`
+}
+
+type rawStageViewBuildMeta struct {
+	Number            int            `json:"number"`
+	EstimatedDuration int64          `json:"estimatedDuration"`
+	ChangeSet         rawChangeSet   `json:"changeSet"`
+	ChangeSets        []rawChangeSet `json:"changeSets"`
+}
+
+// GetJobStageView retrieves multi-run Pipeline Stage View matrix data from /wfapi/runs
+// enriched with commit counts and estimated durations from /api/json.
+// Gracefully returns Supported=false when the job is not a Pipeline or lacks Stage View plugin.
+func (s *Service) GetJobStageView(ctx context.Context, fullName string, limit int) (*jenkins.JobStageView, *jenkins.APIError) {
+	cleanedName := strings.Trim(strings.TrimSpace(fullName), "/")
+	encoded, err := jenkins.EncodeJobPath(cleanedName)
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 {
+		limit = defaultStageViewLimit
+	}
+	if limit > maxStageViewLimit {
+		limit = maxStageViewLimit
+	}
+
+	var (
+		wg        sync.WaitGroup
+		rawRuns   []rawWfapiRun
+		wfErr     *jenkins.APIError
+		metaByNum = map[int]rawStageViewBuildMeta{}
+	)
+
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, wfErr = s.client.GetJSON(ctx, encoded+"/wfapi/runs", nil, &rawRuns)
+	}()
+	go func() {
+		defer wg.Done()
+		tree := fmt.Sprintf("builds[number,estimatedDuration,changeSet[items[commitId,msg,timestamp,author[fullName]]],changeSets[items[commitId,msg,timestamp,author[fullName]]]]{0,%d}", limit)
+		var resp struct {
+			Builds []rawStageViewBuildMeta `json:"builds"`
+		}
+		if _, mErr := s.client.GetJSON(ctx, encoded+"/api/json", map[string]string{"tree": tree}, &resp); mErr == nil {
+			for _, b := range resp.Builds {
+				if b.Number > 0 {
+					metaByNum[b.Number] = b
+				}
+			}
+		}
+	}()
+	wg.Wait()
+
+	if wfErr != nil {
+		if wfErr.Status == http.StatusNotFound ||
+			wfErr.Status == http.StatusMethodNotAllowed ||
+			(wfErr.Code == jenkins.ErrUpstream && strings.Contains(wfErr.Message, "解析 Jenkins JSON")) {
+			return &jenkins.JobStageView{
+				Supported:         false,
+				FullName:          cleanedName,
+				StageNames:        []string{},
+				AverageStageTimes: map[string]int64{},
+				Runs:              []jenkins.StageViewRun{},
+			}, nil
+		}
+		return nil, wfErr
+	}
+
+	if len(rawRuns) > limit {
+		rawRuns = rawRuns[:limit]
+	}
+
+	stageNames := make([]string, 0)
+	seenStage := map[string]bool{}
+	stageSum := map[string]int64{}
+	stageCount := map[string]int64{}
+	var fullRunSum, fullRunCount int64
+
+	runs := make([]jenkins.StageViewRun, 0, len(rawRuns))
+	for _, rr := range rawRuns {
+		num, _ := strconv.Atoi(strings.TrimSpace(rr.ID))
+		if num <= 0 {
+			num, _ = strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(rr.Name), "#"))
+		}
+
+		stages := rr.Stages
+		if stages == nil {
+			stages = []jenkins.PipelineStage{}
+		}
+		for _, st := range stages {
+			name := strings.TrimSpace(st.Name)
+			if name == "" {
+				continue
+			}
+			if !seenStage[name] {
+				seenStage[name] = true
+				stageNames = append(stageNames, name)
+			}
+			stStatus := strings.ToUpper(strings.TrimSpace(st.Status))
+			if stStatus != "IN_PROGRESS" && stStatus != "NOT_EXECUTED" && st.DurationMillis > 0 {
+				stageSum[name] += st.DurationMillis
+				stageCount[name]++
+			}
+		}
+
+		runStatus := strings.ToUpper(strings.TrimSpace(rr.Status))
+		if runStatus != "IN_PROGRESS" && rr.DurationMillis > 0 {
+			fullRunSum += rr.DurationMillis
+			fullRunCount++
+		}
+
+		run := jenkins.StageViewRun{
+			Number:          num,
+			Name:            firstNonEmpty(rr.Name, fmt.Sprintf("#%d", num)),
+			Status:          firstNonEmpty(runStatus, "UNKNOWN"),
+			StartTimeMillis: rr.StartTimeMillis,
+			DurationMillis:  rr.DurationMillis,
+			Stages:          stages,
+		}
+
+		if meta, ok := metaByNum[num]; ok {
+			run.EstimatedDurationMillis = meta.EstimatedDuration
+			commits := make([]jenkins.StageViewCommit, 0)
+			appendCommits := func(cs rawChangeSet) {
+				for _, it := range cs.Items {
+					commits = append(commits, jenkins.StageViewCommit{
+						CommitID:  it.CommitID,
+						Author:    it.Author.FullName,
+						Msg:       strings.TrimSpace(it.Msg),
+						Timestamp: it.Timestamp,
+					})
+				}
+			}
+			appendCommits(meta.ChangeSet)
+			for _, cs := range meta.ChangeSets {
+				appendCommits(cs)
+			}
+			run.CommitCount = len(commits)
+			if len(commits) > 10 {
+				commits = commits[:10]
+			}
+			run.Commits = commits
+		}
+
+		runs = append(runs, run)
+	}
+
+	avgStageTimes := make(map[string]int64, len(stageNames))
+	for _, name := range stageNames {
+		if cnt := stageCount[name]; cnt > 0 {
+			avgStageTimes[name] = stageSum[name] / cnt
+		} else {
+			avgStageTimes[name] = 0
+		}
+	}
+	var avgFull int64
+	if fullRunCount > 0 {
+		avgFull = fullRunSum / fullRunCount
+	}
+
+	return &jenkins.JobStageView{
+		Supported:            true,
+		FullName:             cleanedName,
+		StageNames:           stageNames,
+		AverageStageTimes:    avgStageTimes,
+		AverageFullRunTimeMs: avgFull,
+		Runs:                 runs,
+	}, nil
+}
+
+// GetStageLog fetches per-stage console output via /execution/node/{id}/wfapi/log.
+// Validates stageID strictly to prevent path traversal and redacts secrets.
+func (s *Service) GetStageLog(ctx context.Context, fullName string, number int, stageID string) (*jenkins.StageLogResult, *jenkins.APIError) {
+	if number <= 0 {
+		return nil, jenkins.NewError(jenkins.ErrInvalidParams, "构建号必须大于 0")
+	}
+	sid := strings.TrimSpace(stageID)
+	if !validStageIDRe.MatchString(sid) {
+		return nil, jenkins.NewError(jenkins.ErrInvalidParams, "stageId 格式非法")
+	}
+	encoded, err := jenkins.EncodeJobPath(fullName)
+	if err != nil {
+		return nil, err
+	}
+
+	var raw struct {
+		NodeID     string `json:"nodeId"`
+		NodeStatus string `json:"nodeStatus"`
+		Text       string `json:"text"`
+		HasMore    bool   `json:"hasMore"`
+		Length     int64  `json:"length"`
+	}
+	path := fmt.Sprintf("%s/%d/execution/node/%s/wfapi/log", encoded, number, url.PathEscape(sid))
+	_, apiErr := s.client.GetJSON(ctx, path, nil, &raw)
+	if apiErr != nil {
+		if apiErr.Status == http.StatusNotFound ||
+			apiErr.Status == http.StatusMethodNotAllowed ||
+			(apiErr.Code == jenkins.ErrUpstream && strings.Contains(apiErr.Message, "解析 Jenkins JSON")) {
+			return &jenkins.StageLogResult{Supported: false, NodeID: sid}, nil
+		}
+		return nil, apiErr
+	}
+
+	text := jenkins.Redact(raw.Text, s.client.AllSecrets()...)
+	if len(text) > maxStageLogBytes {
+		text = text[:maxStageLogBytes] + "\n... (truncated)"
+	}
+	return &jenkins.StageLogResult{
+		Supported:  true,
+		NodeID:     firstNonEmpty(raw.NodeID, sid),
+		NodeStatus: raw.NodeStatus,
+		Text:       text,
+		HasMore:    raw.HasMore,
+		Length:     raw.Length,
 	}, nil
 }

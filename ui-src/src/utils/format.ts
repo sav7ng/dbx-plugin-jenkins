@@ -31,3 +31,23 @@ export function formatTimeAgo(ts?: number, isEn = false): string {
   const days = Math.floor(hrs / 24);
   return isEn ? `${days}d ago` : `${days} 天前`;
 }
+
+export function formatStageDuration(ms?: number): string {
+  if (!ms || ms <= 0) return '0ms';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const secs = Math.floor(ms / 1000);
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  const remSecs = secs % 60;
+  return `${mins}min ${remSecs}s`;
+}
+
+export function formatStageDateParts(ts?: number, isEn = false): { dateLabel: string; timeLabel: string } {
+  if (!ts || ts <= 0) return { dateLabel: '-', timeLabel: '' };
+  const d = dayjs(ts);
+  if (!d.isValid()) return { dateLabel: '-', timeLabel: '' };
+  return {
+    dateLabel: isEn ? d.format('MMM D') : d.format('M月D日'),
+    timeLabel: d.format('HH:mm'),
+  };
+}

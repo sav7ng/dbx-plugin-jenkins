@@ -150,6 +150,43 @@ export interface PipelineRunStages {
   stages: PipelineStage[];
 }
 
+export interface StageViewCommit {
+  commitId: string;
+  author: string;
+  msg: string;
+  timestamp?: number;
+}
+
+export interface StageViewRun {
+  number: number;
+  name: string;
+  status: string;
+  startTimeMillis: number;
+  durationMillis: number;
+  estimatedDurationMillis?: number;
+  commitCount: number;
+  commits?: StageViewCommit[];
+  stages: PipelineStage[];
+}
+
+export interface JobStageView {
+  supported: boolean;
+  fullName: string;
+  stageNames: string[];
+  averageStageTimes: Record<string, number>;
+  averageFullRunTimeMs: number;
+  runs: StageViewRun[];
+}
+
+export interface StageLogResult {
+  supported: boolean;
+  nodeId?: string;
+  nodeStatus?: string;
+  text: string;
+  hasMore: boolean;
+  length: number;
+}
+
 export interface ProgressiveLogChunk {
   text: string;
   start: number;
@@ -176,6 +213,8 @@ export interface ExecutorSlot {
   number: number;
   idle: boolean;
   progress: number;
+  oneOff?: boolean;
+  isPart?: boolean;
   buildUrl?: string;
   buildFullName?: string;
   buildNumber?: number;
@@ -198,6 +237,7 @@ export interface NodeInfo {
   diskSpaceGb?: number;
   freeMemoryMb?: number;
   executors: ExecutorSlot[];
+  oneOffExecutors?: ExecutorSlot[];
 }
 
 export interface JobStatusCounts {

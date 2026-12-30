@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Flex,
@@ -6,6 +6,7 @@ import {
   Modal,
   Popconfirm,
   Progress,
+  Segmented,
   Space,
   Table,
   Tag,
@@ -13,8 +14,9 @@ import {
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { CheckCircleOutlined, PauseCircleOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, PauseCircleOutlined, SearchOutlined } from '@ant-design/icons';
 import { invokeRPC } from '../bridge/dbx';
+import { FilterToolbar } from '../components/FilterToolbar';
 import { PageHeader } from '../components/PageHeader';
 import { TableActionButton, TableActionGroup } from '../components/TableActionButton';
 import { useWorkbench } from '../context/WorkbenchContext';
@@ -22,11 +24,13 @@ import { SPACE } from '../theme/theme';
 import type { NodeInfo } from '../types/jenkins';
 
 export const NodesPage: React.FC = () => {
-  const { connectionId, locale, refreshTick } = useWorkbench();
+  const { connectionId, locale, refreshTick, openBuildConsole } = useWorkbench();
   const isEn = locale === 'en';
   const [loading, setLoading] = useState(false);
   const [nodes, setNodes] = useState<NodeInfo[]>([]);
   const [error, setError] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
 
   const [offlineTarget, setOfflineTarget] = useState<NodeInfo | null>(null);
   const [offlineReason, setOfflineReason] = useState('');
@@ -177,39 +181,96 @@ export const NodesPage: React.FC = () => {
     },
   ];
 
+  const filteredNodes = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    return nodes.filter((n) => {
+      if (statusFilter === 'online' && n.offline) return false;
+      if (statusFilter === 'offline' && !n.offline) return false;
+      if (!q) return true;
+      return (
+        n.displayName.toLowerCase().includes(q) ||
+        (n.labels || []).some((lb) => lb.toLowerCase().includes(q)) ||
+        (n.architecture || '').toLowerCase().includes(q)
+      );
+    });
+  }, [nodes, keyword, statusFilter]);
+
   return (
     <Flex vertical gap={SPACE.sm}>
       <PageHeader
         title={isEn ? 'Nodes & Executors' : '节点与执行器'}
         subtitle={isEn ? 'Monitor build agent health, executor utilization, disk/memory metrics, and maintenance state.' : '查看所有构建节点在线状态、执行器占用、标签与资源监控，支持带原因临时下线/恢复上线。'}
-        tags={<Tag className="tabular-nums">{`${nodes.length}`}</Tag>}
+        tags={<Tag className="tabular-nums">{`${filteredNodes.length} / ${nodes.length}`}</Tag>}
       />
+
+      <FilterToolbar>
+        <Input
+          allowClear
+          style={{ width: 220 }}
+          prefix={<SearchOutlined />}
+          placeholder={isEn ? 'Filter by node or label...' : '搜索节点名 / 标签 / 架构...'}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+        />
+        <Segmented
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as 'all' | 'online' | 'offline')}
+          options={[
+            { label: isEn ? 'All' : '全部', value: 'all' },
+            { label: isEn ? 'Online' : '在线', value: 'online' },
+            { label: isEn ? 'Offline' : '离线', value: 'offline' },
+          ]}
+        />
+      </FilterToolbar>
 
       {error && <Alert type="error" showIcon message={error} />}
 
       <Table
+        size="middle"
         rowKey="displayName"
         loading={loading}
-        dataSource={nodes}
+        dataSource={filteredNodes}
         columns={columns}
         scroll={{ x: 1030 }}
         pagination={false}
         expandable={{
-          expandedRowRender: (r) => (
-            <Flex vertical gap={6}>
-              {r.offlineCauseReason && (
-                <Typography.Text type="warning">
-                  {`${isEn ? 'Offline reason: ' : '下线原因：'}${r.offlineCauseReason}`}
-                </Typography.Text>
-              )}
-              {r.description && <Typography.Text type="secondary">{r.description}</Typography.Text>}
-              <Typography.Text style={{ fontSize: 12 }}>
-                {isEn
-                  ? `Active executors: ${r.executors.filter((e) => !e.idle).map((e) => `#${e.number} ${e.buildDisplay || ''}`).join(' | ') || 'All idle'}`
-                  : `运行中执行器：${r.executors.filter((e) => !e.idle).map((e) => `#${e.number} ${e.buildDisplay || ''}`).join(' | ') || '全部空闲'}`}
-              </Typography.Text>
-            </Flex>
-          ),
+          expandedRowRender: (r) => {
+            const active = [
+              ...(r.oneOffExecutors || []).filter((e) => !e.idle && (e.buildFullName || e.buildDisplay)),
+              ...(r.executors || []).filter((e) => !e.idle && (e.buildFullName || e.buildDisplay)),
+            ];
+            return (
+              <Flex vertical gap={6}>
+                {r.offlineCauseReason && (
+                  <Typography.Text type="warning">
+                    {`${isEn ? 'Offline reason: ' : '下线原因：'}${r.offlineCauseReason}`}
+                  </Typography.Text>
+                )}
+                {r.description && <Typography.Text type="secondary">{r.description}</Typography.Text>}
+                {active.length > 0 ? (
+                  <Space wrap size={6}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {isEn ? 'Active:' : '运行中：'}
+                    </Typography.Text>
+                    {active.map((ex, idx) => (
+                      <Typography.Link
+                        key={`${ex.oneOff ? 'oo' : 'ex'}-${ex.number}-${idx}`}
+                        className="mono-text"
+                        style={{ fontSize: 12 }}
+                        onClick={() => ex.buildFullName && ex.buildNumber && openBuildConsole(ex.buildFullName, ex.buildNumber)}
+                      >
+                        {`${ex.buildDisplay || `${ex.buildFullName} #${ex.buildNumber}`}${ex.isPart ? ' (part)' : ''}`}
+                      </Typography.Link>
+                    ))}
+                  </Space>
+                ) : (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {isEn ? 'All executors are idle.' : '当前所有执行器空闲。'}
+                  </Typography.Text>
+                )}
+              </Flex>
+            );
+          },
         }}
       />
 

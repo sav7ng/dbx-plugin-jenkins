@@ -6,8 +6,10 @@ import {
   Empty,
   Flex,
   Input,
+  Modal,
   Popconfirm,
   Space,
+  Spin,
   Switch,
   Tabs,
   Tag,
@@ -24,9 +26,10 @@ import {
 } from '@ant-design/icons';
 import { copyText, invokeRPC, openExternalUrl } from '../bridge/dbx';
 import { useWorkbench } from '../context/WorkbenchContext';
-import type { BuildDetail, PipelineRunStages, ProgressiveLogChunk } from '../types/jenkins';
-import { formatDuration, formatTimestamp } from '../utils/format';
+import type { BuildDetail, PipelineRunStages, PipelineStage, ProgressiveLogChunk, StageLogResult } from '../types/jenkins';
+import { formatDuration, formatStageDuration, formatTimestamp } from '../utils/format';
 import { resolveExternalHref } from '../utils/sanitizeHtml';
+import { SafeHtml } from './SafeHtml';
 import { BuildStatusTag } from './StatusTag';
 
 interface BuildConsoleDrawerProps {
@@ -53,6 +56,12 @@ export const BuildConsoleDrawer: React.FC<BuildConsoleDrawerProps> = ({
   const [loading, setLoading] = useState(false);
   const [logFilter, setLogFilter] = useState('');
   const [error, setError] = useState('');
+  const [stageLogModal, setStageLogModal] = useState<{
+    stage: PipelineStage;
+    loading: boolean;
+    log?: StageLogResult;
+    error?: string;
+  } | null>(null);
 
   const offsetRef = useRef(0);
   const hasMoreRef = useRef(false);
@@ -188,6 +197,43 @@ export const BuildConsoleDrawer: React.FC<BuildConsoleDrawerProps> = ({
     }
   };
 
+  const handleOpenStageLog = async (stage: PipelineStage) => {
+    if (!fullName || !number || !stage.id) return;
+    setStageLogModal({ stage, loading: true });
+    try {
+      const res = await invokeRPC<StageLogResult>('jenkins/builds/stageLog', {
+        connectionId,
+        fullName,
+        number,
+        stageId: stage.id,
+      });
+      if (!res.supported) {
+        setStageLogModal(null);
+        message.info(isEn ? 'Per-stage log is unavailable; see full console below.' : '暂不支持单独查看该阶段日志，请在下方查看完整日志。');
+        return;
+      }
+      setStageLogModal({ stage, loading: false, log: res });
+    } catch (err) {
+      setStageLogModal({
+        stage,
+        loading: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  };
+
+  const buildProgressPct = detail?.building
+    ? Math.max(
+        12,
+        Math.min(
+          94,
+          detail.estimatedDuration && detail.estimatedDuration > 0
+            ? Math.round((detail.duration / detail.estimatedDuration) * 100)
+            : 45,
+        ),
+      )
+    : 0;
+
   return (
     <Drawer
       open={open}
@@ -241,21 +287,34 @@ export const BuildConsoleDrawer: React.FC<BuildConsoleDrawerProps> = ({
         )}
 
         {stages?.supported && stages.stages.length > 0 && (
-          <div className="jk-stage-strip">
-            {stages.stages.map((st) => {
-              const cls = `jk-stage-pill jk-stage-pill--${(st.status || '').toLowerCase()}`;
-              return (
-                <div key={st.id || st.name} className={cls}>
-                  <Typography.Text strong style={{ fontSize: 12, display: 'block' }} ellipsis>
-                    {st.name}
-                  </Typography.Text>
-                  <Typography.Text type="secondary" className="tabular-nums" style={{ fontSize: 11 }}>
-                    {`${st.status} · ${formatDuration(st.durationMillis, isEn)}`}
-                  </Typography.Text>
-                </div>
-              );
-            })}
-          </div>
+          <Flex vertical gap={6}>
+            <div className="jk-stage-strip">
+              {stages.stages.map((st) => {
+                const cls = `jk-stage-pill jk-stage-pill--${(st.status || '').toLowerCase()}`;
+                return (
+                  <button
+                    key={st.id || st.name}
+                    type="button"
+                    className={cls}
+                    onClick={() => void handleOpenStageLog(st)}
+                    style={{ borderStyle: 'solid' }}
+                  >
+                    <div style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {st.name}
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: 11.5, marginTop: 2, opacity: 0.9 }}>
+                      {formatStageDuration(st.durationMillis)}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {detail?.building && (
+              <div className="jk-stage-progress-track">
+                <div className="jk-stage-progress-fill" style={{ width: `${buildProgressPct}%` }} />
+              </div>
+            )}
+          </Flex>
         )}
 
         {error && <Typography.Text type="danger" style={{ fontSize: 12 }}>{error}</Typography.Text>}
@@ -364,6 +423,53 @@ export const BuildConsoleDrawer: React.FC<BuildConsoleDrawerProps> = ({
           ]}
         />
       </Flex>
+
+      <Modal
+        open={Boolean(stageLogModal)}
+        onCancel={() => setStageLogModal(null)}
+        width={760}
+        title={
+          <Space size={8} wrap>
+            <span className="mono-text">{`${fullName || '-'} #${number ?? ''}`}</span>
+            <Tag>{stageLogModal?.stage.name}</Tag>
+            {stageLogModal?.stage.status && <Tag>{stageLogModal.stage.status}</Tag>}
+          </Space>
+        }
+        footer={
+          <Space>
+            <Button
+              icon={<CopyOutlined />}
+              disabled={!stageLogModal?.log?.text}
+              onClick={() => void copyText(stageLogModal?.log?.text || '').then((ok) => {
+                if (ok) message.success(isEn ? 'Stage log copied' : '阶段日志已复制');
+              })}
+            >
+              {isEn ? 'Copy' : '复制'}
+            </Button>
+            <Button type="primary" onClick={() => setStageLogModal(null)}>
+              {isEn ? 'Close' : '关闭'}
+            </Button>
+          </Space>
+        }
+      >
+        {stageLogModal?.loading ? (
+          <div style={{ textAlign: 'center', padding: 36 }}><Spin /></div>
+        ) : stageLogModal?.error ? (
+          <Typography.Text type="danger">{stageLogModal.error}</Typography.Text>
+        ) : stageLogModal?.log?.text ? (
+          /<[a-z][\s\S]*>/i.test(stageLogModal.log.text) ? (
+            <div className="jk-log-terminal" style={{ maxHeight: 460 }}>
+              <SafeHtml html={stageLogModal.log.text} />
+            </div>
+          ) : (
+            <pre className="jk-log-terminal" style={{ maxHeight: 460, margin: 0 }}>
+              {stageLogModal.log.text}
+            </pre>
+          )
+        ) : (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={isEn ? 'No log output for this stage' : '该阶段暂无日志输出'} />
+        )}
+      </Modal>
     </Drawer>
   );
 };

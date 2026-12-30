@@ -292,7 +292,7 @@ export function buildAdminTheme(isDark: boolean, tokens?: Record<string, string>
       Menu: {
         itemBorderRadius: 8,
         itemMarginInline: 8,
-        itemHeight: 36,
+        itemHeight: 34,
         fontSize: 13,
         groupTitleFontSize: 11,
         activeBarBorderWidth: 0,
@@ -301,7 +301,7 @@ export function buildAdminTheme(isDark: boolean, tokens?: Record<string, string>
         itemColor: '#52525b',
         itemHoverBg: '#f4f4f5',
         itemHoverColor: '#18181b',
-        itemSelectedBg: isDark ? '#2a292e' : '#f0f0f2',
+        itemSelectedBg: isDark ? '#2a292e' : '#efefef',
         itemSelectedColor: isDark ? '#f4f4f5' : '#18181b',
         groupTitleColor: '#a1a1aa',
         darkItemBg: 'transparent',

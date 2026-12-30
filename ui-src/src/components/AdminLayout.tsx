@@ -32,6 +32,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { openExternalUrl } from '../bridge/dbx';
 import { useWorkbench, type ThemeMode } from '../context/WorkbenchContext';
 import { SPACE } from '../theme/theme';
+import { BuildExecutorPanel } from './BuildExecutorPanel';
+import { PinnedSidebarSection } from './PinnedSidebarSection';
 
 const { Header, Sider, Content } = Layout;
 
@@ -51,6 +53,7 @@ export const AdminLayout: React.FC = () => {
     themeMode,
     setThemeMode,
     triggerRefresh,
+    pinnedItems,
   } = useWorkbench();
 
   const themeMenuItems: MenuProps['items'] = [
@@ -133,7 +136,7 @@ export const AdminLayout: React.FC = () => {
         collapsible
         collapsed={collapsed}
         onCollapse={setCollapsed}
-        width={216}
+        width={248}
         theme={isDark ? 'dark' : 'light'}
         style={{
           background: 'var(--jk-bg-sidebar, var(--jk-bg-surface))',
@@ -154,7 +157,7 @@ export const AdminLayout: React.FC = () => {
             style={{
               height: 54,
               flexShrink: 0,
-              padding: collapsed ? '0 12px' : '0 18px',
+              padding: collapsed ? '0 12px' : '0 16px',
               borderBottom: `1px solid ${token.colorBorderSecondary}`,
               cursor: 'pointer',
             }}
@@ -187,15 +190,40 @@ export const AdminLayout: React.FC = () => {
               </div>
             )}
           </Flex>
-          <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+          <div style={{ flexShrink: 0 }}>
             <Menu
+              className="jk-sider-menu"
               theme={isDark ? 'dark' : 'light'}
               mode="inline"
               selectedKeys={[selectedRoute]}
               items={menuItems}
               onClick={({ key }) => navigate(key)}
-              style={{ borderRight: 0, marginTop: SPACE.xs, background: 'transparent' }}
+              style={{ borderRight: 0, marginTop: 6, background: 'transparent' }}
             />
+          </div>
+          {pinnedItems.length > 0 && (
+            <div
+              style={{
+                flexShrink: 0,
+                marginTop: 8,
+                borderTop: '1px solid var(--jk-border-subtle)',
+              }}
+            >
+              <PinnedSidebarSection collapsed={collapsed} onExpandSidebar={() => setCollapsed(false)} />
+            </div>
+          )}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              marginTop: pinnedItems.length > 0 ? 2 : 8,
+              borderTop: '1px solid var(--jk-border-subtle)',
+            }}
+          >
+            <BuildExecutorPanel collapsed={collapsed} onExpandSidebar={() => setCollapsed(false)} />
           </div>
           <div
             style={{
