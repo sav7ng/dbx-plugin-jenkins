@@ -1,0 +1,17 @@
+{
+  "name": "Jenkins",
+  "description": "Jenkins CI/CD console and MCP bridge inside DBX: Overview Dashboard, Jobs & Folders/Multibranch, Parameterized Builds, Pipeline Stages, Live Progressive Console Logs, Build Queue, Nodes/Executors, and Release Manager orchestration primitives.",
+  "icon": "assets/plugin.svg",
+  "tags": ["jenkins", "ci-cd", "pipeline", "devops", "mcp", "release-automation"],
+  "permissions": ["host.workbench", "host.events", "host.storage", "host.ai", "host.openUrl:https://github.com"],
+  "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
+  "homepage": "https://github.com/sav7ng/dbx-plugin-jenkins",
+  "license": "Apache-2.0",
+  "releaseNotes": "v0.1.0: Initial release featuring a zero-dependency Go Native Sidecar (API Token / Password+CSRF Crumb / Session Cookie auth, same-origin CheckRedirect, RedactAndTruncate, nested Folder/Multibranch path encoding, bounded tree= queries, progressiveText log tailing, wfapi stage fallback), React 18 + Ant Design 5 workbench (SWR Dashboard, Kuboard-style node grid, Folder breadcrumb browser, dynamic parameterized Build modal, live console drawer, SafeHtml DOMPurify+DOMParser XSS hardening, theme luminance polarity guard), and 24 MCP tools across 6 toolsets including Release Manager orchestration primitives.",
+  "localizations": {
+    "zh-CN": {
+      "name": "Jenkins",
+      "description": "在 DBX 内一站式管理 Jenkins CI/CD 并提供 24 个 MCP 工具：覆盖集群概览、任务与 Folder/Multibranch 浏览、参数化构建、Pipeline 阶段、实时增量日志、构建队列、节点执行器及面向发版编排控制者的就绪门禁与波次触发原语。"
+    }
+  }
+}

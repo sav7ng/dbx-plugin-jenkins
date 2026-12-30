@@ -1,0 +1,318 @@
+{
+  "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
+  "manifest_version": 1,
+  "id": "io.github.sav7ng.jenkins",
+  "name": "Jenkins",
+  "icon": "assets/plugin.svg",
+  "version": "0.1.0",
+  "publisher": "sav7ng",
+  "description": "Jenkins CI/CD console and MCP bridge inside DBX: Overview Dashboard, Jobs & Folders/Multibranch, Parameterized Builds, Pipeline Stages, Live Progressive Logs, Build Queue, Nodes, and Release Manager orchestration primitives.",
+  "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
+  "homepage": "https://github.com/sav7ng/dbx-plugin-jenkins",
+  "engines": {
+    "dbx": ">=0.6.0",
+    "host_api": "^1.0"
+  },
+  "permissions": [
+    "host.workbench",
+    "host.events",
+    "host.storage",
+    "host.ai",
+    "host.openUrl:https://github.com"
+  ],
+  "entrypoints": {
+    "backend": {
+      "protocol_versions": [1],
+      "transport": "stdio-jsonl",
+      "executable": "bin/dbx-jenkins"
+    },
+    "ui": {
+      "root": "ui",
+      "entry": "ui/index.html"
+    }
+  },
+  "contributions": [
+    {
+      "type": "connection-provider",
+      "id": "io.github.sav7ng.jenkins.connection",
+      "label": "Jenkins",
+      "icon": "assets/connection.svg",
+      "database_type": "jenkins",
+      "description": "Connect to a Jenkins Controller (2.x LTS / Weekly) via Remote Access API using API Token (recommended), Password with auto CSRF Crumb, or Session Cookie.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Connection name",
+          "type": "text",
+          "default": "Jenkins",
+          "binding": "name",
+          "required": true
+        },
+        {
+          "key": "host",
+          "label": "Host or URL",
+          "type": "text",
+          "placeholder": "jenkins.example.com or https://jenkins.example.com",
+          "description": "Hostname/IP, or paste the full Jenkins URL (context path is extracted automatically).",
+          "binding": "host",
+          "required": true
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number",
+          "default": 443,
+          "binding": "port",
+          "required": true
+        },
+        {
+          "key": "scheme",
+          "label": "Protocol",
+          "type": "select",
+          "default": "https",
+          "description": "HTTPS is recommended to protect credentials in transit. Use http only on trusted private/LAN networks (credentials are sent in plaintext over HTTP).",
+          "binding": "config",
+          "options": [
+            { "label": "https", "value": "https" },
+            { "label": "http", "value": "http" }
+          ]
+        },
+        {
+          "key": "context_path",
+          "label": "Context path",
+          "type": "text",
+          "default": "/",
+          "placeholder": "/ or /jenkins",
+          "description": "Sub-path where Jenkins is deployed. Use / for root deployment.",
+          "binding": "config"
+        },
+        {
+          "key": "username",
+          "label": "Username",
+          "type": "text",
+          "placeholder": "ci-bot",
+          "description": "Jenkins username for API Token or Password authentication.",
+          "binding": "username",
+          "required": false
+        },
+        {
+          "key": "api_token",
+          "label": "API Token (recommended)",
+          "type": "password",
+          "description": "Issued under User -> Security -> API Token. Exempt from CSRF Crumb. Stored in DBX Secret Store.",
+          "binding": "secret",
+          "required": false
+        },
+        {
+          "key": "password",
+          "label": "Password (optional)",
+          "type": "password",
+          "description": "Fallback when API Token is unavailable; Sidecar automatically fetches and refreshes CSRF Crumbs. Stored in DBX Secret Store.",
+          "binding": "password",
+          "required": false
+        },
+        {
+          "key": "session_cookie",
+          "label": "Session cookie (optional)",
+          "type": "password",
+          "description": "Optional JSESSIONID/gateway Cookie header for SSO-protected Jenkins deployments.",
+          "binding": "secret",
+          "required": false
+        },
+        {
+          "key": "connect_timeout_secs",
+          "label": "Timeout (seconds)",
+          "type": "number",
+          "default": 15,
+          "binding": "config"
+        },
+        {
+          "key": "skip_tls_verify",
+          "label": "Skip TLS verification",
+          "type": "boolean",
+          "default": false,
+          "description": "Accept self-signed certificates on HTTPS Jenkins instances.",
+          "binding": "config",
+          "visible_when": {
+            "field": "scheme",
+            "one_of": ["https"]
+          }
+        }
+      ],
+      "workbench": "io.github.sav7ng.jenkins.workbench",
+      "capabilities": ["test", "connect", "disconnect"],
+      "actions": [
+        {
+          "id": "detect-endpoint",
+          "label": "Detect Jenkins path",
+          "description": "Probes common Jenkins paths (/ and /jenkins) via X-Jenkins headers and /api/json, then fills in scheme/context path.",
+          "variant": "outline",
+          "requires_valid_form": false,
+          "timeout_ms": 30000
+        }
+      ]
+    },
+    {
+      "type": "workbench",
+      "id": "io.github.sav7ng.jenkins.workbench",
+      "label": "Jenkins Console",
+      "icon": "assets/plugin.svg",
+      "description": "Manage Jenkins Overview, Jobs/Folders, Parameterized Builds, Pipeline Stages, Live Logs, Queue, and Nodes.",
+      "ai": {
+        "recommendations": [
+          {
+            "id": "cluster-health",
+            "label": "Check Jenkins cluster & node health",
+            "prompt": "Call get_jenkins_overview and list_nodes to inspect controller version, quietingDown status, online vs offline nodes, executor utilization, and queued builds.",
+            "order": 10
+          },
+          {
+            "id": "diagnose-failed-build",
+            "label": "Diagnose a failed build log",
+            "prompt": "List recent jobs, locate failing jobs, call get_build, get_build_stages, and get_build_log on the latest failed build, then summarize root causes and actionable fixes.",
+            "order": 20
+          },
+          {
+            "id": "pre-release-readiness",
+            "label": "Run pre-release readiness gate",
+            "prompt": "Call get_release_readiness for the target release jobs and required node label to verify Jenkins is not shutting down, jobs are buildable, and executors are available.",
+            "order": 30
+          },
+          {
+            "id": "batch-release-build",
+            "label": "Plan & trigger batch release builds",
+            "prompt": "Inspect job parameters with get_job_parameters, confirm parameters with me before running, then use batch_trigger_builds or trigger_build_and_wait and report stages, results, and log tails.",
+            "order": 40
+          }
+        ]
+      }
+    },
+    {
+      "type": "mcp",
+      "id": "io.github.sav7ng.jenkins.mcp",
+      "description": "Expose Jenkins Remote Access API operations and Release Manager orchestration primitives to built-in and external MCP clients.",
+      "ai_tools": true,
+      "external_tools": true,
+      "toolsets": [
+        {
+          "id": "dashboard",
+          "title": "Dashboard & Views",
+          "description": "Controller overview KPIs, version, quietingDown status, and Jenkins views."
+        },
+        {
+          "id": "jobs",
+          "title": "Jobs & Folders",
+          "description": "Browse/search nested folders and multibranch pipelines, inspect parameters, trigger builds, enable/disable, and delete jobs."
+        },
+        {
+          "id": "builds",
+          "title": "Builds, Stages & Logs",
+          "description": "Build history, details, changeSets, Pipeline wfapi stages, progressive console logs, artifacts, stop, and delete builds."
+        },
+        {
+          "id": "queue",
+          "title": "Build Queue",
+          "description": "Inspect queued builds and wait reasons, or cancel queued items."
+        },
+        {
+          "id": "nodes",
+          "title": "Nodes & Executors",
+          "description": "Inspect build agents and executor utilization, run health gates, and toggle nodes temporarily offline/online."
+        },
+        {
+          "id": "release",
+          "title": "Release Orchestration",
+          "description": "Atomic pre-release readiness gate, synchronous trigger_build_and_wait with log tail, and wave-based batch_trigger_builds."
+        }
+      ],
+      "tools": {
+        "get_jenkins_overview": { "toolset": "dashboard", "access": "read" },
+        "list_views": { "toolset": "dashboard", "access": "read" },
+        "list_jobs": { "toolset": "jobs", "access": "read" },
+        "get_job": { "toolset": "jobs", "access": "read" },
+        "get_job_parameters": { "toolset": "jobs", "access": "read" },
+        "trigger_build": { "toolset": "jobs", "access": "write" },
+        "enable_job": { "toolset": "jobs", "access": "write" },
+        "disable_job": { "toolset": "jobs", "access": "write" },
+        "delete_job": { "toolset": "jobs", "access": "full" },
+        "list_builds": { "toolset": "builds", "access": "read" },
+        "get_build": { "toolset": "builds", "access": "read" },
+        "get_build_stages": { "toolset": "builds", "access": "read" },
+        "get_build_log": { "toolset": "builds", "access": "read" },
+        "get_build_artifacts": { "toolset": "builds", "access": "read" },
+        "stop_build": { "toolset": "builds", "access": "write" },
+        "delete_build": { "toolset": "builds", "access": "full" },
+        "list_queue": { "toolset": "queue", "access": "read" },
+        "cancel_queue_item": { "toolset": "queue", "access": "write" },
+        "list_nodes": { "toolset": "nodes", "access": "read" },
+        "check_node_health": { "toolset": "nodes", "access": "read" },
+        "toggle_node_offline": { "toolset": "nodes", "access": "write" },
+        "get_release_readiness": { "toolset": "release", "access": "read" },
+        "trigger_build_and_wait": { "toolset": "release", "access": "write" },
+        "batch_trigger_builds": { "toolset": "release", "access": "write" }
+      }
+    }
+  ],
+  "localizations": {
+    "zh-CN": {
+      "name": "Jenkins",
+      "description": "在 DBX 内一站式管理 Jenkins CI/CD 并通过 MCP 暴露 24 个工具：集群概览、任务与 Folder/Multibranch、参数化构建、Pipeline 阶段、实时增量日志、构建队列、节点执行器及发版编排原语。",
+      "contributions": {
+        "io.github.sav7ng.jenkins.connection": {
+          "label": "Jenkins",
+          "description": "通过 Jenkins Remote Access API 连接 Jenkins 控制器（2.x LTS / Weekly），支持 API Token（推荐）、账号密码（自动 CSRF Crumb）与会话 Cookie。",
+          "fields": {
+            "display_name": { "label": "连接名称" },
+            "host": {
+              "label": "主机或 URL",
+              "placeholder": "jenkins.example.com 或 https://jenkins.example.com",
+              "description": "填写主机名/IP，或直接粘贴完整的 Jenkins 地址（自动识别上下文路径）。"
+            },
+            "port": { "label": "端口" },
+            "scheme": {
+              "label": "协议",
+              "description": "推荐使用 https 加密传输凭据；仅在可信内网环境选择 http（账号/密码/Token 将以明文传输）。"
+            },
+            "context_path": {
+              "label": "上下文路径",
+              "placeholder": "/ 或 /jenkins",
+              "description": "Jenkins 部署的子路径；部署在根路径时填写 /。"
+            },
+            "username": {
+              "label": "用户名",
+              "placeholder": "ci-bot",
+              "description": "API Token 或账号密码认证使用的 Jenkins 用户名。"
+            },
+            "api_token": {
+              "label": "API Token（推荐）",
+              "description": "在用户「安全 → API Token」生成，官方推荐且免 CSRF Crumb；保存在 DBX 密钥库中。"
+            },
+            "password": {
+              "label": "密码（可选）",
+              "description": "无 API Token 时的备选认证方式，Sidecar 会自动获取并刷新 CSRF Crumb；保存在 DBX 密钥库中。"
+            },
+            "session_cookie": {
+              "label": "会话 Cookie（可选）",
+              "description": "可选用于 SSO/网关保护的部署，粘贴已登录的 JSESSIONID 等 Cookie 请求头。"
+            },
+            "connect_timeout_secs": { "label": "超时时间（秒）" },
+            "skip_tls_verify": {
+              "label": "跳过 TLS 校验",
+              "description": "HTTPS 实例使用自签名证书时勾选。"
+            }
+          },
+          "actions": {
+            "detect-endpoint": {
+              "label": "自动探测 Jenkins 路径",
+              "description": "自动探测 / 与 /jenkins 路径上的 X-Jenkins 响应头与 /api/json 并回填协议和上下文路径。"
+            }
+          }
+        },
+        "io.github.sav7ng.jenkins.workbench": {
+          "label": "Jenkins 控制台",
+          "description": "管理集群概览、任务/文件夹、参数化构建、Pipeline 阶段、实时日志、构建队列与节点。"
+        }
+      }
+    }
+  }
+}

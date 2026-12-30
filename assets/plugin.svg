@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Jenkins">
+  <defs>
+    <linearGradient id="jk-grad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e11d48" />
+      <stop offset="100%" stop-color="#b91c1c" />
+    </linearGradient>
+    <linearGradient id="jk-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#jk-grad)" />
+  <rect x="4" y="4" width="56" height="28" rx="14" fill="url(#jk-sheen)" />
+  <!-- Pipeline flow tracks -->
+  <path d="M16 32h32" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.9" />
+  <path d="M22 32c4-10 10-12 20-12" stroke="#fecdd3" stroke-width="2.6" stroke-linecap="round" fill="none" />
+  <path d="M22 32c4 10 10 12 20 12" stroke="#fecdd3" stroke-width="2.6" stroke-linecap="round" fill="none" />
+  <!-- Stage nodes -->
+  <circle cx="17" cy="32" r="5" fill="#ffffff" />
+  <circle cx="32" cy="32" r="4.2" fill="#fda4af" stroke="#ffffff" stroke-width="2.2" />
+  <circle cx="43" cy="20" r="3.8" fill="#ffffff" />
+  <circle cx="43" cy="44" r="3.8" fill="#ffffff" />
+  <circle cx="48" cy="32" r="5" fill="#ffffff" />
+  <!-- Inner check accent on final build node -->
+  <path d="M45.8 32l1.6 1.6 3-3.2" stroke="#b91c1c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</svg>
