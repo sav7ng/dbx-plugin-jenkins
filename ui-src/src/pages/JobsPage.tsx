@@ -18,7 +18,6 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  AppstoreOutlined,
   BranchesOutlined,
   CheckCircleOutlined,
   CodeOutlined,
@@ -300,20 +299,11 @@ export const JobsPage: React.FC = () => {
   ];
 
   const activeViewKey = folderPath ? '' : view;
-  const renderViewTabLabel = (key: string, label: string, isAll = false) => {
-    const isActive = activeViewKey === key;
+  const renderViewTabLabel = (key: string, label: string) => {
     const pinned = isPinned('view', key);
     return (
       <span className="jk-view-tab-label">
-        {isAll ? (
-          <AppstoreOutlined className="jk-view-tab-icon" />
-        ) : (
-          <span className={`jk-view-tab-dot ${isActive ? 'jk-view-tab-dot--active' : ''}`} aria-hidden="true" />
-        )}
         <span>{label}</span>
-        {isActive && !loading && (
-          <span className="jk-view-tab-count tabular-nums">{items.length}</span>
-        )}
         <Tooltip title={pinned ? (isEn ? 'Unpin view' : '取消置顶视图') : (isEn ? 'Pin view to sidebar' : '置顶视图到侧栏')}>
           <span
             role="button"
@@ -345,7 +335,7 @@ export const JobsPage: React.FC = () => {
   };
 
   const viewTabItems = [
-    { key: 'All', label: renderViewTabLabel('All', isEn ? 'All' : '全部视图', true) },
+    { key: 'All', label: renderViewTabLabel('All', isEn ? 'All' : '全部视图') },
     ...views
       .filter((v) => v.name.toLowerCase() !== 'all')
       .map((v) => ({ key: v.name, label: renderViewTabLabel(v.name, v.name) })),
