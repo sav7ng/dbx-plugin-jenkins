@@ -162,22 +162,53 @@ export const AdminLayout: React.FC = () => {
               cursor: 'pointer',
             }}
           >
-            <svg viewBox="0 0 64 64" width="28" height="28" aria-label="Jenkins" style={{ flexShrink: 0 }}>
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none" aria-label="Jenkins" data-brand-style="sav7ng-ceramic-halo" style={{ flexShrink: 0 }}>
               <defs>
-                <linearGradient id="jk-nav-logo" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#e11d48" />
-                  <stop offset="100%" stopColor="#b91c1c" />
+                <linearGradient id="jk-nav-halo" x1="2.6" y1="2.6" x2="61.4" y2="61.4" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fb7185" stopOpacity="0.95" />
+                  <stop offset="50%" stopColor="#e11d48" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#be123c" stopOpacity="0.82" />
                 </linearGradient>
+                <linearGradient id="jk-nav-ceramic" x1="5.6" y1="5.6" x2="58.4" y2="58.4" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="58%" stopColor="#f8fafc" />
+                  <stop offset="100%" stopColor="#eef2f6" />
+                </linearGradient>
+                <radialGradient id="jk-nav-wash" cx="49" cy="13" r="38" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fb7185" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#fb7185" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="jk-nav-sheen" cx="14" cy="51" r="30" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#fb7185" stopOpacity="0.09" />
+                  <stop offset="100%" stopColor="#fb7185" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="jk-nav-accent" x1="15" y1="15" x2="49" y2="49" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#e11d48" />
+                  <stop offset="100%" stopColor="#be123c" />
+                </linearGradient>
+                <clipPath id="jk-nav-clip">
+                  <rect x="5.6" y="5.6" width="52.8" height="52.8" rx="13.4" />
+                </clipPath>
               </defs>
-              <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#jk-nav-logo)" />
-              <path d="M16 32h32" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" />
-              <path d="M22 32c4-10 10-12 20-12" stroke="#fecdd3" strokeWidth="2.6" strokeLinecap="round" fill="none" />
-              <path d="M22 32c4 10 10 12 20 12" stroke="#fecdd3" strokeWidth="2.6" strokeLinecap="round" fill="none" />
-              <circle cx="17" cy="32" r="5" fill="#ffffff" />
-              <circle cx="32" cy="32" r="4.2" fill="#fda4af" stroke="#ffffff" strokeWidth="2.2" />
-              <circle cx="43" cy="20" r="3.8" fill="#ffffff" />
-              <circle cx="43" cy="44" r="3.8" fill="#ffffff" />
-              <circle cx="48" cy="32" r="5" fill="#ffffff" />
+              <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="16.4" fill="none" stroke="url(#jk-nav-halo)" strokeWidth="1.4" />
+              <g clipPath="url(#jk-nav-clip)">
+                <rect x="5.6" y="5.6" width="52.8" height="52.8" rx="13.4" fill="url(#jk-nav-ceramic)" />
+                <rect x="5.6" y="5.6" width="52.8" height="52.8" fill="url(#jk-nav-wash)" />
+                <rect x="5.6" y="5.6" width="52.8" height="52.8" fill="url(#jk-nav-sheen)" />
+              </g>
+              <rect x="6.1" y="6.1" width="51.8" height="51.8" rx="12.9" fill="none" stroke="#cbd5e1" strokeOpacity="0.72" strokeWidth="1" />
+              <rect x="7" y="7" width="50" height="50" rx="12" fill="none" stroke="#ffffff" strokeOpacity="0.92" strokeWidth="0.9" />
+              <g transform="translate(32 32) scale(0.94) translate(-32 -32)">
+                <path d="M21 32c4-10.5 10-12.5 20.5-12.5" stroke="#fb7185" strokeOpacity="0.48" strokeWidth="2.7" strokeLinecap="round" fill="none" />
+                <path d="M21 32c4 10.5 10 12.5 20.5 12.5" stroke="#fb7185" strokeOpacity="0.48" strokeWidth="2.7" strokeLinecap="round" fill="none" />
+                <path d="M15.5 32h32.5" stroke="url(#jk-nav-accent)" strokeWidth="3.3" strokeLinecap="round" />
+                <circle cx="16.5" cy="32" r="4.6" fill="url(#jk-nav-accent)" />
+                <circle cx="30.5" cy="32" r="3.9" fill="#fb7185" fillOpacity="0.35" stroke="url(#jk-nav-accent)" strokeWidth="2.2" />
+                <circle cx="41.5" cy="19.5" r="3.6" fill="url(#jk-nav-accent)" />
+                <circle cx="41.5" cy="44.5" r="3.6" fill="url(#jk-nav-accent)" />
+                <circle cx="47.5" cy="32" r="5.0" fill="url(#jk-nav-accent)" />
+                <path d="M45.3 32l1.5 1.5 3-3.1" stroke="#ffffff" strokeWidth="2.05" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </g>
             </svg>
             {!collapsed && (
               <div style={{ lineHeight: 1.2, overflow: 'hidden' }}>

@@ -4,7 +4,7 @@
   "id": "io.github.sav7ng.jenkins",
   "name": "Jenkins",
   "icon": "assets/plugin.svg",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "sav7ng",
   "description": "Jenkins CI/CD console and MCP bridge inside DBX: Overview Dashboard, Jobs & Folders/Multibranch, Parameterized Builds, Pipeline Stages, Live Progressive Logs, Build Queue, Nodes, and Release Manager orchestration primitives.",
   "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
