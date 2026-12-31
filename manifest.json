@@ -4,7 +4,7 @@
   "id": "io.github.sav7ng.jenkins",
   "name": "Jenkins",
   "icon": "assets/plugin.svg",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "sav7ng",
   "description": "Jenkins CI/CD console and MCP bridge inside DBX: Overview Dashboard, Jobs & Folders/Multibranch, Parameterized Builds, Pipeline Stages, Live Progressive Logs, Build Queue, Nodes, and Release Manager orchestration primitives.",
   "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
@@ -188,6 +188,38 @@
       }
     },
     {
+      "type": "command",
+      "id": "io.github.sav7ng.jenkins.open",
+      "label": "Jenkins",
+      "description": "Open the Jenkins Console workbench.",
+      "icon": "assets/plugin.svg",
+      "action": {
+        "type": "open-workbench",
+        "workbench": "io.github.sav7ng.jenkins.workbench",
+        "presentation": "tab",
+        "context": { "source": "shortcut" }
+      }
+    },
+    {
+      "type": "menus",
+      "id": "io.github.sav7ng.jenkins.menus",
+      "items": [
+        {
+          "location": "appToolbar",
+          "command": "io.github.sav7ng.jenkins.open",
+          "group": "navigation",
+          "order": 102,
+          "default_visible": true
+        },
+        {
+          "location": "commandPalette",
+          "command": "io.github.sav7ng.jenkins.open",
+          "group": "navigation",
+          "order": 102
+        }
+      ]
+    },
+    {
       "type": "mcp",
       "id": "io.github.sav7ng.jenkins.mcp",
       "description": "Expose Jenkins Remote Access API operations and Release Manager orchestration primitives to built-in and external MCP clients.",
@@ -311,6 +343,10 @@
         "io.github.sav7ng.jenkins.workbench": {
           "label": "Jenkins 控制台",
           "description": "管理集群概览、任务/文件夹、参数化构建、Pipeline 阶段、实时日志、构建队列与节点。"
+        },
+        "io.github.sav7ng.jenkins.open": {
+          "label": "Jenkins",
+          "description": "打开 Jenkins 控制台工作台。"
         }
       }
     }

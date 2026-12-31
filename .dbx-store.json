@@ -7,7 +7,7 @@
   "source": "https://github.com/sav7ng/dbx-plugin-jenkins",
   "homepage": "https://github.com/sav7ng/dbx-plugin-jenkins",
   "license": "Apache-2.0",
-  "releaseNotes": "v0.1.2: Adopts the unified sav7ng DBX plugin family brand logo (Sculpted Ceramic × Concentric Halo Rim in Crimson Ruby) across plugin.svg, connection.svg, and the sidebar header, and aligns README badges and the cross-plugin matrix with ZenTao and XXL-JOB. Includes all v0.1.1/v0.1.0 features and security baseline: zero-dependency Go Native Sidecar, React 18 + Ant Design 5 workbench (compact SWR Dashboard, Kuboard-style node grid, classic underline view tabs with Pin-to-Sidebar, inline & drawer Stage View Matrix, native sidebar Build Executor Status, dynamic parameterized Build modal, live progressiveText console drawer), 24 MCP tools across 6 toolsets, SafeHtml XSS hardening, same-origin CheckRedirect, default https:443, and RedactAndTruncate.",
+  "releaseNotes": "v0.1.3: Adds DBX global plugin shortcut support (command + appToolbar/commandPalette menus) so Jenkins appears in DBX Global Settings -> Displayed Plugins with zero new permissions. Launching from the shortcut bar automatically resolves and connects the active/last-used Jenkins instance (or displays a clean connection picker / setup guide), and the top-bar connection pill now supports quick in-workbench switching across instances.",
   "localizations": {
     "zh-CN": {
       "name": "Jenkins",
