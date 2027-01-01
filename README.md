@@ -15,7 +15,7 @@
 <br />
 <a href="https://dbxio.com">DBX 官网</a> ·
 <a href="https://github.com/t8y2/dbx-store">DBX 插件商店</a> ·
-<a href="#sav7ng-dbx-插件矩阵">sav7ng 插件矩阵</a> ·
+<a href="#dbx-同系列插件">DBX 同系列插件</a> ·
 <a href="https://github.com/sav7ng/dbx-plugin-jenkins/releases">Releases</a> ·
 <a href="https://github.com/sav7ng/dbx-plugin-jenkins/issues">提交反馈</a>
 </p>
@@ -84,6 +84,14 @@
 - **会话 Cookie（可选）**：适用于启用 SSO 或反代网关的部署。
 - **跳过 TLS 校验**：仅在选择 `https` 时显示，用于内网自签名证书场景（默认关闭）。
 
+### 3. 接入外部 AI（MCP）
+
+在 DBX **设置 → MCP → 能力** 中找到 `Jenkins` 插件，按需勾选工具组并授权 `read` / `write` / `full` 权限后，外部 AI 客户端即可通过 DBX MCP 直接调用 `dbx_jenkins__*` 工具：
+
+- 巡检与排障：`dbx_jenkins__get_dashboard_overview`、`dbx_jenkins__list_jobs`、`dbx_jenkins__list_builds`、`dbx_jenkins__get_build_stages`、`dbx_jenkins__get_build_console_log`
+- 构建与节点：`dbx_jenkins__get_job_parameters`、`dbx_jenkins__trigger_build`、`dbx_jenkins__list_queue`、`dbx_jenkins__list_nodes`
+- 发版编排原语：`dbx_jenkins__check_node_health`、`dbx_jenkins__get_release_readiness`、`dbx_jenkins__trigger_build_and_wait`、`dbx_jenkins__batch_trigger_builds`
+
 ## 核心功能
 
 **控制面板（Workbench）**：基于 React 18 + Ant Design 5 构建，运行在 DBX 沙箱工作台中
@@ -123,45 +131,62 @@
 - [x] **默认 HTTPS 与先脱敏后截断**：默认 `https:443` 并显式提示内网 `http` 风险；所有错误与日志经 `RedactAndTruncate` 结合 `AllSecrets()`（含 API Token、密码、Base64 Basic Auth、运行时 Cookie、Crumb）先脱敏再截断
 - [x] **Nested Folder 路径穿越防护**：`EncodeJobPath` 严格拒绝 `.`、`..`、反斜杠、控制字符及编码穿越片段
 
-## sav7ng DBX 插件矩阵
+## DBX 同系列插件
 
-`sav7ng` 出品的 DBX 插件遵循统一的设计与工程规范：**统一的「珠白陶瓷 × 同心微距光边」家族视觉规范**、**原生融合 DBX 浅/深色极简主题**、**纯 Go Native Sidecar 架构**、**最小权限分级的 MCP 工具集**，开箱即用并支持通过 AI 客户端跨插件联动编排，构建一站式研发协作与运维工作台。
+DBX 同系列插件开箱即用，统一融合 DBX 浅/深色主题与最小权限分级的 MCP 工具集，并支持通过 AI 客户端（DBX 内置 AI 助手、Claude Code、Cursor、Windsurf 等）跨插件联动编排，构建一站式研发协作与运维工作台。
 
 | Logo | 插件 | 适用平台 | 核心能力 | MCP 工具 | 状态 |
 | :---: | :--- | :--- | :--- | :---: | :---: |
 | <a href="https://github.com/sav7ng/dbx-plugin-zentao"><img src="https://raw.githubusercontent.com/sav7ng/dbx-plugin-zentao/main/assets/plugin.svg" width="32" height="32" alt="dbx-plugin-zentao" /></a> | **[dbx-plugin-zentao](https://github.com/sav7ng/dbx-plugin-zentao)** | ZenTao 20.4+ | 我的地盘、工作报告、消息中心、需求/项目/执行/任务工时、Bug 跟踪 | 40 | 已上架 DBX Store |
-| <a href="https://github.com/sav7ng/dbx-plugin-xxl-job"><img src="https://raw.githubusercontent.com/sav7ng/dbx-plugin-xxl-job/main/assets/plugin.svg" width="32" height="32" alt="dbx-plugin-xxl-job" /></a> | **[dbx-plugin-xxl-job](https://github.com/sav7ng/dbx-plugin-xxl-job)** | XXL-JOB 2.3.x / 2.4.0 / 3.x | 可视化控制台、任务调度与实时日志查看、AI 发版编排 | 27 | 已上架 DBX Store |
-| <a href="https://github.com/sav7ng/dbx-plugin-jenkins"><img src="./assets/plugin.svg" width="32" height="32" alt="dbx-plugin-jenkins" /></a> | **[dbx-plugin-jenkins](https://github.com/sav7ng/dbx-plugin-jenkins)**（当前项目） | Jenkins 2.x LTS / Weekly | Folder/Multibranch、参数化构建、Pipeline 阶段、实时增量日志、发版门禁与波次触发 | 24 | 已上架 DBX Store |
-| <a href="https://github.com/sav7ng/dbx-plugin-kubernetes"><img src="https://raw.githubusercontent.com/sav7ng/dbx-plugin-kubernetes/main/assets/plugin.svg" width="32" height="32" alt="dbx-plugin-kubernetes" /></a> | **[dbx-plugin-kubernetes](https://github.com/sav7ng/dbx-plugin-kubernetes)** | Kubernetes 1.24+ | 集群概览、工作负载/回滚/HPA、节点驱逐与标签、Pod 分页与指标/实时日志与终端、本机端口转发、ConfigMap 增删改/TLS 预警、Quotas/RBAC/NetworkPolicy、CRD/Helm v3 只读、YAML 新建与 Diff、发版门禁 | 38 | 开源发布 |
-| 🧩 | **更多研发 / 运维插件** | — | 持续按同一视觉与 MCP 联动规范扩展 | — | Coming Soon |
+| <a href="https://github.com/sav7ng/dbx-plugin-xxl-job"><img src="https://raw.githubusercontent.com/sav7ng/dbx-plugin-xxl-job/main/assets/plugin.svg" width="32" height="32" alt="dbx-plugin-xxl-job" /></a> | **[dbx-plugin-xxl-job](https://github.com/sav7ng/dbx-plugin-xxl-job)** | XXL-JOB 2.3.x / 2.4.0 / 3.x | 运行报表、任务调度、Cron 可视化、实时日志、GLUE 与发版编排 | 27 | 已上架 DBX Store |
+| <a href="https://github.com/sav7ng/dbx-plugin-jenkins"><img src="./assets/plugin.svg" width="32" height="32" alt="dbx-plugin-jenkins" /></a> | **[dbx-plugin-jenkins](https://github.com/sav7ng/dbx-plugin-jenkins)**（当前项目） | Jenkins 2.x LTS / Weekly | Folder/Multibranch、参数化构建、Stage View、实时日志、发版门禁与波次触发 | 24 | 已上架 DBX Store |
+| <a href="https://github.com/sav7ng/dbx-plugin-kubernetes"><img src="https://raw.githubusercontent.com/sav7ng/dbx-plugin-kubernetes/main/assets/plugin.svg" width="32" height="32" alt="dbx-plugin-kubernetes" /></a> | **[dbx-plugin-kubernetes](https://github.com/sav7ng/dbx-plugin-kubernetes)** | Kubernetes 1.24+ | 集群/节点治理、工作负载/回滚/HPA、Pod 日志与终端、端口转发、YAML Diff、Helm/CRD 与发版门禁 | 38 | 已提交 DBX Store |
+| 🧩 | **更多研发 / 运维插件** | — | 持续按统一体验与 MCP 联动规范扩展 | — | Coming Soon |
 
-> **跨插件 AI 联动示例**：在 DBX AI 助手或 Claude Code / Cursor 中同时启用 `dbx-plugin-zentao`、`dbx-plugin-jenkins`、`dbx-plugin-kubernetes` 与 `dbx-plugin-xxl-job` 后，可一句话串联**「查询禅道待发布任务 → 触发 Jenkins 发版流水线并等待构建终态 → 在 Kubernetes 执行集群就绪门禁与安全滚动更新 → 检查执行器健康度并启停/触发 XXL-JOB 任务、追踪实时日志 → 回写禅道任务状态、工时与今日工作日报」**。
+> **跨插件 AI 联动示例**：同时启用 `dbx-plugin-zentao`、`dbx-plugin-jenkins`、`dbx-plugin-kubernetes` 与 `dbx-plugin-xxl-job` 后，可在 AI 客户端一句话串联：**查询禅道待发布任务 → 触发 Jenkins 流水线并等待构建终态 → 执行 Kubernetes 集群门禁与安全滚动更新 → 校验执行器并启停/触发 XXL-JOB 任务、追踪日志 → 回写禅道任务状态、工时与今日日报**。
 
 关注 [github.com/sav7ng](https://github.com/sav7ng) 获取后续同系列 DBX 插件更新。
 
 ## 本地开发与打包
 
 ```bash
-# 1. OpenSpec 工作流与规格校验
-openspec schema validate jenkins-plugin-workflow
-openspec validate --specs --strict
-
-# 2. Go Sidecar 单元测试（含竞态检查）与静态检查
+# 1. Go Sidecar 单元测试（含竞态检查）与静态检查
 cd backend && go test -v -race ./... && go vet ./...
 
-# 3. 安装、校验并构建 React 工作台（输出到 ui/ 并打印 DBX_UI_BUILD_SUCCESS）
+# 2. 安装、校验并构建 React 工作台（输出到 ui/ 并打印 DBX_UI_BUILD_SUCCESS）
 pnpm --dir ui-src install
 pnpm --dir ui-src run typecheck
 pnpm --dir ui-src run test
 pnpm --dir ui-src run build
 
-# 4. 打包当前平台的未签名候选 .dbxp 包
+# 3. 打包当前平台的未签名候选 .dbxp 包
 node scripts/package-target.mjs
 
-# 5. 在 macOS/Linux 上交叉打包 Windows x64 本地测试包
+# 4. 在 macOS/Linux 上交叉打包 Windows x64 本地测试包
 node scripts/package-target.mjs --target windows-x64
 ```
 
+**说明：`node scripts/package-target.mjs` 与 `@dbx-app/plugin-cli package .` 默认构建当前宿主机平台包；正式提交 DBX Store 时通过 `.github/workflows/plugin-release.yml` 在各原生 OS Runner 上分别构建。**
+
+## 生态与相关资源
+
+- **DBX 宿主仓库**：[t8y2/dbx](https://github.com/t8y2/dbx)
+- **DBX 官方插件商店**：[t8y2/dbx-store](https://github.com/t8y2/dbx-store)
+- **DBX 插件开发文档**：<https://dbxio.com/cn/docs/plugin-development>
+- **Jenkins Remote Access API 文档**：<https://www.jenkins.io/doc/book/using/remote-access-api/>
+
 ## 许可证
 
-`dbx-plugin-jenkins` 使用 [Apache-2.0](./LICENSE) 协议开源。
+[![license](https://img.shields.io/github/license/sav7ng/dbx-plugin-jenkins.svg?style=flat-square)](./LICENSE)
+
+`dbx-plugin-jenkins` 使用 [Apache-2.0](./LICENSE) 协议开源，请遵守开源协议。
+
+## 贡献
+
+欢迎通过 [Issues](https://github.com/sav7ng/dbx-plugin-jenkins/issues) 反馈问题或提交 Pull Request。提交改动前请确保以下校验全部通过：
+
+1. `cd backend && go test -v -race ./... && go vet ./...`
+2. `pnpm --dir ui-src run typecheck && pnpm --dir ui-src run test && pnpm --dir ui-src run build`
+3. 严禁提交任何真实内网地址、账号、API Token、密码或 Cookie
+
+<a href="https://github.com/sav7ng/dbx-plugin-jenkins/graphs/contributors"><img src="https://contrib.rocks/image?repo=sav7ng/dbx-plugin-jenkins" alt="Contributors" /></a>
